@@ -180,8 +180,8 @@ misleading.
 
 **Marks.** An unusual amount gets a red pen ring and "18× usual". A payment that
 repeats gets a loop and "Monthly". Marks sit on the entry itself, and opening one
-shows the reason and a Dismiss button. The overview shows the biggest unusual
-amount large with the ring, then "2 more".
+shows the reason. Only a repeating payment can be dismissed. The overview shows the
+biggest unusual amount large with the ring, then "2 more".
 
 **Pencil.** Payments that are expected but have not happened are grey with a dashed
 rule.

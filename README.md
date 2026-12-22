@@ -75,8 +75,7 @@ again, see [Regenerating the screenshots](#regenerating-the-screenshots).
   date or amount. The running balance is hidden when a filter or an order by amount
   would make it misleading.
 - **Marks on the entries**: a red ring on an unusual amount ("18× usual") and a
-  loop on a payment that repeats ("Monthly"). Open a mark to see why it is there,
-  or to dismiss it.
+  loop on a payment that repeats ("Monthly"). Open a mark to see why it is there.
 - Charts: income and spending per month, spending by category (the top seven
   and "Everything else", so shares add up to 100%), and spending over time with
   next month's 80% forecast range as a dashed bar. Each one has "Show the
@@ -86,8 +85,8 @@ again, see [Regenerating the screenshots](#regenerating-the-screenshots).
 - **Recurring payments**: the same payee at about the same amount and a steady
   gap (weekly to yearly), three times or more, with when it was last paid, when
   it's next expected and what it costs a year. Dismiss one that isn't really
-  recurring; it folds away under "N dismissed · Show", where Restore brings it
-  back.
+  recurring, on the overview or on any of its entries; it folds away under
+  "N dismissed · Show", where Restore brings it back.
 - **Savings goals**: a name, a target and a date. Each goal shows what it needs
   a month and when your own average savings could reach it, assuming all your
   savings go to that goal. Deleting a goal offers Undo for 10 minutes, once.
@@ -111,10 +110,9 @@ Open http://127.0.0.1:5000, create an account, then import a statement or
 click **Load sample data**.
 
 The dev requirements add pytest, Playwright (for the screenshots), `xlwt` (to
-write the old-Excel test statement) and `pgserver`, an embedded Postgres that
-`tests/test_double_import.py` uses to check that a double-tapped import saves
-once on Postgres as well as SQLite. Those Postgres cases are skipped where
-`pgserver` isn't installed.
+write the old-Excel test statement) and `pgserver`, an embedded Postgres. The
+tests for imports, the transactions page, goals and recurring payments run on it
+as well as on SQLite, and skip it where `pgserver` isn't installed.
 
 Run the tests with:
 

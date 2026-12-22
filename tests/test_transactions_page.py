@@ -74,9 +74,9 @@ def walk(client, month: str, query: str = "") -> list[str]:
 
 
 def mixed_rows() -> list[tuple]:
-    """Three months with many entries a day, paise, and repeats of a date and amount, saved out of date order."""
+    """Three months with many entries a day, paise, crores, and repeats of a date and amount, saved out of date order."""
     rng = random.Random(7)
-    rows = []
+    rows = [("2026-01-15", Decimal("123456789.55"), "Income", "a house sold"), ("2026-02-10", Decimal("98765432.10"), "Expense", "a house bought")]
     for month in ("2026-01", "2026-02", "2026-04"):  # March has none
         for n in range(130):
             income = rng.random() < 0.1
