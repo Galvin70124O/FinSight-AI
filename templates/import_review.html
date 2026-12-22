@@ -6,13 +6,9 @@
 {% set ruled = groups|selectattr('suggestion.source', 'equalto', 'rule')|list|length %}
 {% set modelled = groups|selectattr('suggestion.source', 'equalto', 'model')|selectattr('suggestion.category')|list|length %}
 {% set corrected = groups|selectattr('suggestion.source', 'equalto', 'correction')|list|length %}
-<section class="review" aria-labelledby="pageTitle">
-  <header class="page-head">
-    <div>
-      <h1 class="page-title" id="pageTitle">Check the categories</h1>
-      <p class="sub">{{ row_count|plural('row') }} from {{ filename }}. Nothing is saved until you press Save.</p>
-    </div>
-  </header>
+<div class="bk"><div class="book"><div class="spread one"><section class="pg" aria-labelledby="pageTitle">
+  <h1 class="pg-title" id="pageTitle">Check the categories</h1>
+  <p>{{ row_count|plural('row') }} from {{ filename }}. Nothing is saved until you press Save.</p>
 
   <div class="review-intro">
     <p>{{ groups|length|plural('merchant') }} in this file had no category. Changing a merchant changes all its rows; tick “Remember” and FinSight uses your choice next time too.</p>
@@ -58,7 +54,7 @@
           {%- endif -%}
         </span>
         <div class="m-choose">
-        <select class="select m-select" name="group-{{ g.index }}" aria-labelledby="m{{ g.index }}" aria-describedby="h{{ g.index }}">
+        <select class="select" name="group-{{ g.index }}" aria-labelledby="m{{ g.index }}" aria-describedby="h{{ g.index }}">
           <option value=""{{ ' selected' if not s.category }}>{{ 'Choose a category' if not s.category else 'Uncategorized' }}</option>
           {% for c in categories %}<option{{ ' selected' if c == s.category }}>{{ c }}</option>{% endfor %}
           {% if own_categories %}
@@ -74,17 +70,12 @@
         {% if g.count > 1 %}{# one row is already shown in full above #}
         <details class="m-rows">
           <summary>{{ 'Show all ' ~ g.count ~ ' rows' if g.count <= g.rows|length else 'Show the latest ' ~ g.rows|length ~ ' rows' }}</summary>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th scope="col" class="hide-sm">Date</th><th scope="col">Description</th><th scope="col" class="r">Amount</th></tr></thead>
-              <tbody>
-                {%- for date, amount, kind, description, _category, _group in g.rows %}
-                <tr><td class="num muted nowrap hide-sm">{{ date|day }}</td><td><span class="desc">{{ description }}</span><span class="cell-sub">{{ date|day }}</span></td><td class="r"><span class="amount{{ '' if kind == 'Expense' else ' pos' }}">{{ '−' if kind == 'Expense' else '+' }}{{ amount|inr }}</span></td></tr>
-                {%- endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% if g.count > g.rows|length %}<p class="table-foot">And {{ (g.count - g.rows|length)|plural('older row') }} from this merchant.</p>{% endif %}
+          <ul class="cat-rows">
+            {%- for date, amount, kind, description, _category, _group in g.rows %}
+            <li class="cat-row"><span class="cat-date">{{ date|day }}</span><span class="cat-desc">{{ description }}</span><span class="amount num{{ '' if kind == 'Expense' else ' good' }}">{{ '−' if kind == 'Expense' else '+' }}{{ amount|inr }}</span></li>
+            {%- endfor %}
+          </ul>
+          {% if g.count > g.rows|length %}<p class="sub">And {{ (g.count - g.rows|length)|plural('older row') }} from this merchant.</p>{% endif %}
         </details>
         {% endif %}
       </li>
@@ -94,10 +85,10 @@
     <div class="review-actions">
       <p class="sub">Merchants left on “Choose a category” are saved as Uncategorized.</p>
       <div class="form-actions">
-        <a class="btn btn-secondary" href="{{ url_for('main.upload') }}">Cancel</a>
+        <a class="btn" href="{{ url_for('main.upload') }}">Cancel</a>
         <button class="btn btn-primary" type="submit">Save {{ row_count|plural('transaction') }}</button>
       </div>
     </div>
   </form>
-</section>
+</section></div></div></div>
 {% endblock %}

@@ -280,6 +280,8 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 @media (min-width: 1181px) {
   .flip > .pg:first-child { order: 2; border-left: 2px dashed var(--rule); }
   .flip > .pg:last-child { border-left: 0; }
+  /* While its rows are folded away, "Show its rows" sits beside the select instead of below it. */
+  .merchant:has(details.m-rows:not([open])), .cat-merchant:not(:has(.cat-rows)) { grid-template-areas: "name count total how select" "rows rows rows rows select"; grid-template-rows: auto 1fr; }
   .month-page { display: flex; flex-direction: column; }
   .month-panel { flex: 1; }
   .month-keep { position: sticky; top: 24px; }
@@ -315,6 +317,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .nums { margin-top: 8px; }
 .nums > summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--copper-text); font-size: 15px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .table-wrap { overflow-x: auto; }
+p + .table-wrap { margin-top: 10px; }
 .table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .table th { padding: 4px 12px 5px 0; border-bottom: 1.5px solid var(--ink); color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; vertical-align: bottom; }
 .table td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
@@ -403,7 +406,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .cat-icon svg { position: relative; top: 2px; width: 16px; height: 16px; margin-right: 6px; fill: none; stroke: var(--muted); stroke-width: 1.75; }
 .m-choose { grid-area: select; display: grid; gap: 4px; min-width: 0; }
 .m-choose .select { width: 100%; min-width: 0; }
-.m-choose-label { display: none; color: var(--muted); font-size: 13px; }
+.m-choose-label { display: none; flex-basis: 100%; color: var(--muted); font-size: 14px; }
 .m-remember { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--muted); font-size: 14px; cursor: pointer; }
 .m-rows { grid-area: rows; }
 .m-rows > summary, .m-toggle { display: inline-flex; align-items: center; min-height: 32px; color: var(--copper-text); font-size: 15px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
@@ -446,7 +449,7 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .map-blank[open] .map-show, .map-blank:not([open]) .map-hide { display: none; }
 
 /* ---------- Reading pages ---------- */
-.legal-head { align-self: start; position: sticky; top: 0; }
+.stay { align-self: start; position: sticky; top: 0; }  /* a short left page keeps its place beside a long right one */
 .contents { display: grid; margin-top: 26px; border-top: 1.5px solid var(--ink); }
 .contents a { display: flex; align-items: center; min-height: 40px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .legal { max-width: 46rem; }
@@ -531,7 +534,7 @@ button, .btn, .seg, .tab, .nav-link, .tabs, summary { -webkit-user-select: none;
   .spread > .pg + .pg { border-left: 0; border-top: 2px dashed var(--rule); }
   .front { min-height: 0; }
   .ans { gap: 28px; }
-  .legal-head { position: static; }
+  .stay { position: static; }
 
   /* The month's page: its name, one line, then the entries. Everything else waits behind "Month summary". */
   .month-page { padding-bottom: 10px; }
