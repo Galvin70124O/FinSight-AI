@@ -2,204 +2,79 @@ document.addEventListener('DOMContentLoaded', () => {
   const root = document.documentElement;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {
-    get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private mode: the theme lasts for this page only */ } },
   };
-  const cssVar = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 
   // ---------- Theme ----------
   const themeButtons = document.querySelectorAll('[data-theme-toggle]');
   const syncTheme = () => {
     const dark = root.getAttribute('data-theme') === 'dark';
     themeButtons.forEach((button) => button.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme'));
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cssVar('--bg'));
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim());
   };
   const toggleTheme = () => {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
     store.set('finsight-theme', next);
     syncTheme();
-    themeCharts();
   };
   themeButtons.forEach((button) => button.addEventListener('click', toggleTheme));
-
-  // ---------- Landing: each section rises in once as it enters the screen ----------
-  const reveals = document.querySelectorAll('[data-reveal]');
-  if (reveals.length && 'IntersectionObserver' in window) {
-    root.classList.add('reveal-ready');
-    const revealer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-in');
-        revealer.unobserve(entry.target);
-      });
-    }, { rootMargin: '0px 0px -10% 0px' });
-    reveals.forEach((el) => revealer.observe(el));
-  }
-
-  // ---------- Highlight the nav item for the dashboard section in view ----------
-  const spyLinks = document.querySelectorAll('[data-spy]');
-  if (spyLinks.length && document.getElementById('spending') && 'IntersectionObserver' in window) {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const id = entry.target.dataset.spyGroup || entry.target.id;
-        spyLinks.forEach((link) => link.classList.toggle('active', link.dataset.spy === id));
-      });
-    }, { rootMargin: '-35% 0px -55% 0px' });
-    // Sections without their own nav item light up the nearest one.
-    const groups = { top: 'top', brief: 'spending', cashflow: 'spending', categories: 'spending', spending: 'spending', health: 'health', goals: 'goals', recurring: 'recurring', unusual: 'transactions', transactions: 'transactions' };
-    Object.entries(groups).forEach(([id, group]) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.dataset.spyGroup = document.querySelector(`[data-spy="${group}"]`) ? group : 'top';
-      observer.observe(el);
-    });
-  }
-
-  // ---------- Charts ----------
-  // The server sends each figure as JSON; this draws it in the current theme.
-  // Each frame keeps its final height and a placeholder until the chart is drawn.
-  const alpha = (hex, a) => {
-    const h = hex.replace('#', '');
-    const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
-    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-  };
-  const charts = Array.from(document.querySelectorAll('.chart[data-figure]'));
-  const figures = new Map(charts.map((el) => [el, JSON.parse(document.getElementById(el.dataset.figure).textContent)]));
-  const narrowQuery = window.matchMedia('(max-width: 640px)');
-  const narrow = () => narrowQuery.matches;
-  // Month names need room: on a phone label about four of them, always including the latest.
-  const xTicks = (labels) => {
-    if (!narrow() || labels.length <= 4) return { tickmode: 'auto' };
-    const step = Math.ceil(labels.length / 4);
-    return { tickmode: 'array', tickvals: labels.filter((_, i) => (labels.length - 1 - i) % step === 0) };
-  };
-
-  function styleTrace(trace) {
-    const accent = cssVar('--accent');
-    const surface = cssVar('--surface');
-    const quiet = cssVar('--chart-muted');
-    const roles = {
-      actual: { line: { color: accent, width: 2 }, marker: { size: 8, color: accent, line: { color: surface, width: 2 } } },
-      // The band's fill is per theme (--band-alpha); its 1px edges keep the shape visible at 3:1 or more.
-      'band-low': { line: { width: 1, color: accent } },
-      band: { line: { width: 1, color: accent }, fillcolor: alpha(accent, parseFloat(cssVar('--band-alpha')) || 0.24) },
-      forecast: { line: { color: accent, width: 2, dash: 'dot' }, marker: { size: [0, 8], color: surface, line: { color: accent, width: 2 } } },
-      income: { marker: { color: accent } },
-      spending: { marker: { color: quiet } },
-    };
-    return { ...trace, ...(roles[trace.meta] || {}) };
-  }
-
-  function layoutFor(figure, labels = figure.data[0].x) {
-    const font = cssVar('--font');
-    const muted = cssVar('--muted');
-    const tickfont = { color: muted, size: 12, family: font };
-    return {
-      ...figure.layout,
-      font: { family: font, color: muted, size: 12 },
-      paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-      margin: { l: 8, r: 8, t: 8, b: 32 },
-      showlegend: false,
-      bargap: 0.35, bargroupgap: 0.12,
-      hovermode: 'x unified',
-      hoverlabel: { bgcolor: cssVar('--surface'), bordercolor: cssVar('--line-strong'), font: { family: font, color: cssVar('--ink'), size: 13 } },
-      xaxis: { showgrid: false, zeroline: false, showline: false, fixedrange: true, tickfont, tickangle: 0, automargin: true, ...xTicks(labels) },
-      // Money axes start at ₹0 (so a small change never looks big), drawn as a baseline under its label.
-      yaxis: { ...(figure.layout.yaxis || {}), rangemode: 'tozero', automargin: true, gridcolor: cssVar('--line'), zeroline: true, zerolinecolor: cssVar('--line-strong'), zerolinewidth: 1, showline: false, fixedrange: true, tickfont, ticks: '' },
-    };
-  }
-
-  function drawCharts() {
-    if (!window.Plotly) {
-      charts.forEach((el) => el.classList.add('has-error'));
-      return;
-    }
-    charts.forEach((el) => {
-      const figure = figures.get(el);
-      window.Plotly.newPlot(el, figure.data.map(styleTrace), layoutFor(figure), { displayModeBar: false, responsive: true })
-        .then(() => el.classList.add('is-ready'))
-        .catch(() => el.classList.add('has-error'));
-    });
-  }
-
-  function themeCharts() {
-    if (!window.Plotly) return;
-    charts.forEach((el) => {
-      if (!el.classList.contains('is-ready')) return;
-      const figure = figures.get(el);
-      // Keep whatever the Month/Quarter/Year switch put in the chart; only restyle it.
-      const data = el.data.map((trace) => styleTrace(trace));
-      const layout = layoutFor(figure, el.data[0].x);
-      window.Plotly.react(el, data, { ...layout, yaxis: { ...layout.yaxis, tickvals: el.layout.yaxis.tickvals, ticktext: el.layout.yaxis.ticktext } });
-    });
-  }
-  if (charts.length) {
-    drawCharts();
-    narrowQuery.addEventListener('change', themeCharts);
-  }
   syncTheme();
 
-  // Month / Quarter / Year: the server sends each view (labels, totals, ₹ hover text, axis ticks).
-  // The forecast band only belongs to the monthly view.
-  const viewsElement = document.getElementById('spendingViews');
-  const spendingViews = viewsElement ? JSON.parse(viewsElement.textContent) : {};
-  const showSpendingView = (range) => {
-    const view = spendingViews[range];
-    const chart = document.getElementById('spendingChart');
-    if (!view || !chart?.classList.contains('is-ready')) return;
-    const monthly = range === 'month';
-    const ticks = xTicks(view.x);
-    window.Plotly.update(chart, { x: [view.x], y: [view.y], customdata: [view.customdata] }, {
-      'yaxis.tickvals': view.tickvals, 'yaxis.ticktext': view.ticktext, 'xaxis.tickmode': ticks.tickmode, 'xaxis.tickvals': ticks.tickvals,
-    }, [0]);
-    const extra = chart.data.map((_, i) => i).slice(1);
-    if (extra.length) window.Plotly.restyle(chart, { visible: monthly }, extra);
-    document.querySelectorAll('[data-forecast-only]').forEach((el) => { el.hidden = !monthly; });
-  };
-
-  document.querySelectorAll('.seg-btn').forEach((button) => {
-    button.addEventListener('click', () => {
-      button.closest('.segmented')?.querySelectorAll('.seg-btn').forEach((other) => {
-        other.classList.toggle('active', other === button);
-        other.setAttribute('aria-pressed', String(other === button));
+  // ---------- Goals live on the overview: its nav link lights up while they are on screen ----------
+  const goals = document.getElementById('goals');
+  if (goals && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      const onGoals = entries[entries.length - 1].isIntersecting;
+      document.querySelectorAll('[data-spy]').forEach((link) => {
+        const active = (link.dataset.spy === 'goals') === onGoals;
+        link.classList.toggle('active', active);
+        if (active) link.setAttribute('aria-current', onGoals ? 'location' : 'page'); else link.removeAttribute('aria-current');
       });
-      showSpendingView(button.dataset.range);
+    }, { rootMargin: '-35% 0px -55% 0px' }).observe(goals);
+  }
+
+  // ---------- Month tabs: on a phone they are one row; bring the open month into it ----------
+  document.querySelectorAll('[data-tabs]').forEach((tabs) => {
+    const open = tabs.querySelector('[aria-current]');
+    if (!open || tabs.scrollWidth <= tabs.clientWidth) return;
+    const box = open.getBoundingClientRect();
+    tabs.scrollLeft += box.left + box.width / 2 - tabs.getBoundingClientRect().left - tabs.clientWidth / 2;
+  });
+
+  // ---------- Charts: the server draws them; pointing at a bar puts its figures in the line above ----------
+  const showLatest = (parent) => parent.querySelectorAll('[data-scroll-end]').forEach((el) => { el.scrollLeft = el.scrollWidth; });
+  showLatest(document);
+  document.querySelectorAll('.chart').forEach((chart) => {
+    const readout = chart.querySelector('[data-readout]');
+    if (!readout) return;
+    const resting = readout.textContent;
+    chart.addEventListener('pointerover', (event) => {
+      const column = event.target.closest('[data-say]');
+      if (column) readout.textContent = column.dataset.say;
+    });
+    chart.querySelector('.cols').addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse') readout.textContent = resting;  // a tap keeps its figures
     });
   });
 
-  // ---------- Transactions: filter chips + sort ----------
-  const filterButtons = document.querySelectorAll('.chip[data-filter]');
-  const sortSelect = document.getElementById('sortSelect');
-  const rows = Array.from(document.querySelectorAll('#transactionsTable tbody tr'));
+  // Month / Quarter / Year: all three charts are in the page; show the one picked.
+  const rangeButtons = document.querySelectorAll('[data-range]');
+  rangeButtons.forEach((button) => button.addEventListener('click', () => {
+    rangeButtons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+    document.querySelectorAll('[data-spending]').forEach((chart) => {
+      chart.hidden = chart.dataset.spending !== button.dataset.range;
+      if (!chart.hidden) showLatest(chart);
+    });
+  }));
 
-  const applyFilters = () => {
-    const activeFilter = document.querySelector('.chip[data-filter].active')?.dataset.filter || 'all';
-    const sortValue = sortSelect?.value || 'date-desc';
-    const sorted = [...rows].sort((left, right) => {
-      if (sortValue === 'date-desc') return right.dataset.date.localeCompare(left.dataset.date);
-      if (sortValue === 'date-asc') return left.dataset.date.localeCompare(right.dataset.date);
-      if (sortValue === 'amount-desc') return parseFloat(right.dataset.amount) - parseFloat(left.dataset.amount);
-      return parseFloat(left.dataset.amount) - parseFloat(right.dataset.amount);
-    });
-    const tbody = document.querySelector('#transactionsTable tbody');
-    sorted.forEach((row) => {
-      row.hidden = activeFilter !== 'all' && row.dataset.type !== activeFilter;
-      tbody?.appendChild(row);
-    });
-  };
-
-  filterButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      filterButtons.forEach((chip) => {
-        chip.classList.toggle('active', chip === button);
-        chip.setAttribute('aria-pressed', String(chip === button));
-      });
-      applyFilters();
-    });
-  });
-  sortSelect?.addEventListener('change', applyFilters);
+  // ---------- Transactions on a phone: the summary, filters and chart open from one button ----------
+  document.querySelectorAll('[data-month-more]').forEach((button) => button.addEventListener('click', () => {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(open));
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (open && panel) showLatest(panel);
+  }));
 
   // ---------- Import dropzone ----------
   document.querySelectorAll('[data-dropzone]').forEach((zone) => {
@@ -303,12 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const row = form.closest('tr');
-    if (row) {
-      row.dataset.category = data.category;
-      row.querySelector('[data-category-name]').textContent = data.category;
-      const icon = row.querySelector('.cat-icon');
-      if (icon) icon.outerHTML = data.icon;
-    }
+    if (row) row.dataset.category = data.category;  // for the command menu; the select already shows it
   };
 
   document.querySelectorAll('form[data-autosave]').forEach((form) => {
@@ -340,8 +210,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!palette) return;
   const paletteInput = document.getElementById('paletteInput');
   const paletteList = document.getElementById('paletteList');
-  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  document.querySelectorAll('[data-mod-key]').forEach((kbd) => { kbd.textContent = isMac ? '⌘ K' : 'Ctrl K'; });
 
   const ICONS = {
     go: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -354,12 +222,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (section.id) commands.push({ group: 'Sections', label: section.dataset.section, target: section.id });
   });
   if (document.getElementById('demoForm')) commands.push({ group: 'Actions', label: 'Load sample data', action: 'demo' });
-  const txItems = rows.map((row) => ({
-    group: 'Transactions',
-    label: row.querySelector('.desc')?.textContent.trim() || row.dataset.category,
-    meta: `${row.dataset.category} · ${row.querySelector('.tx-date')?.textContent.trim() || row.dataset.date} · ${row.querySelector('.amount')?.textContent.trim() || ''}`,
+  const amountOf = (row) => [...row.querySelectorAll('.out, .inn')].map((cell) => cell.textContent.trim()).join('');
+  const entries = [...document.querySelectorAll('tr.e')].map((row) => ({
+    group: 'Entries on this page',
+    label: row.querySelector('.nm').textContent.trim(),
+    meta: `${row.dataset.category} · ${row.querySelector('.dt').textContent.trim()} · ₹${amountOf(row)}`,
     row,
-    iconHtml: row.querySelector('.cat-icon')?.outerHTML,
   }));
 
   let results = [];
@@ -369,16 +237,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const run = (item) => {
     closePalette();
     if (item.href) { window.location.href = item.href; return; }
-    if (item.target) {
-      document.getElementById(item.target)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-      return;
-    }
+    const goTo = (el, block) => el?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block });
+    if (item.target) goTo(document.getElementById(item.target), 'start');
     if (item.row) {
-      if (item.row.hidden) document.querySelector('.chip[data-filter="all"]')?.click();
-      item.row.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+      goTo(item.row, 'center');
       item.row.classList.add('flash-row');
       window.setTimeout(() => item.row.classList.remove('flash-row'), 1600);
-      return;
     }
     if (item.action === 'theme') toggleTheme();
     if (item.action === 'logout') document.getElementById('logoutForm')?.requestSubmit();
@@ -398,14 +262,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const query = paletteInput.value.trim().toLowerCase();
     const match = (item) => !query || `${item.label} ${item.meta || ''}`.toLowerCase().includes(query);
     results = commands.filter(match);
-    if (query) results = results.concat(txItems.filter(match).slice(0, 8));
+    if (query) results = results.concat(entries.filter(match).slice(0, 8));
     active = Math.min(active, Math.max(results.length - 1, 0));
 
     paletteList.innerHTML = '';
     if (!results.length) {
       const empty = document.createElement('li');
       empty.className = 'palette-empty';
-      empty.textContent = `Nothing matches “${paletteInput.value.trim()}”. Try a category, an amount or a section name.`;
+      empty.textContent = `Nothing matches “${paletteInput.value.trim()}”. Try a page, or a word from an entry on this one.`;
       paletteList.appendChild(empty);
       paletteInput.removeAttribute('aria-activedescendant');
       return;
@@ -424,8 +288,8 @@ document.addEventListener('DOMContentLoaded', () => {
       li.className = 'palette-item';
       li.id = `palette-item-${index}`;
       li.setAttribute('role', 'option');
-      const kind = item.href ? 'go' : item.target ? 'section' : 'action';
-      li.innerHTML = item.iconHtml || `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[kind]}</svg>`;
+      const kind = item.href ? 'go' : item.target || item.row ? 'section' : 'action';
+      li.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[kind]}</svg>`;
       const label = document.createElement('span');
       label.className = 'p-label';
       label.textContent = item.label;

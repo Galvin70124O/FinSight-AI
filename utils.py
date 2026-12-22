@@ -41,6 +41,11 @@ def format_inr(value: Any, decimals: int | None = None) -> str:
     return f"{sign}₹{group_digits(whole)}" + (f".{fraction}" if fraction else "")
 
 
+def format_figure(value: Any, places: int = 0) -> str:
+    """A ledger figure: grouped like format_inr(), without the ₹, which the column header carries."""
+    return format_inr(value, places).replace("₹", "")
+
+
 def inr_axis(max_value: float, ticks: int = 5) -> dict[str, list]:
     """Tick positions and ₹ labels for a Plotly axis (Plotly cannot group digits the Indian way)."""
     if max_value <= 0:
@@ -72,6 +77,11 @@ def format_day(value: Any) -> str:
     except ValueError:
         day = pd.to_datetime(value)
     return f"{day.day} {day:%b %Y}"
+
+
+def format_day_month(value: Any) -> str:
+    """'2025-04-27' -> '27 Apr', for a ledger whose page already names the year."""
+    return format_day(value).rsplit(" ", 1)[0]
 
 
 def half_up(value: float) -> int:
