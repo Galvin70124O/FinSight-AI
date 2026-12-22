@@ -32,6 +32,39 @@ def dashboard(client) -> str:
     return client.get("/dashboard").get_data(as_text=True)
 
 
+def unusual(count: int) -> pd.DataFrame:
+    """A steady ₹100 snack habit, then `count` far bigger payments, the biggest neither first nor last."""
+    rows = [{"Date": "2026-05-01", "Category": "Salary", "Amount": 90000.0, "Type": "Income", "Description": "SALARY ACME"}]
+    rows += [{"Date": f"2026-06-{day:02d}", "Category": "Dining", "Amount": 100.0, "Type": "Expense", "Description": f"SNACK {day}"} for day in range(1, 12)]
+    big = [("2026-06-12", 5000.0, "PARTY"), ("2026-06-13", 9000.0, "WEDDING DINNER"), ("2026-06-14", 7000.0, "BUFFET")][:count]
+    return pd.DataFrame(rows + [{"Date": day, "Category": "Dining", "Amount": amount, "Type": "Expense", "Description": name} for day, amount, name in big])
+
+
+def test_the_overview_opens_with_what_you_have_what_you_saved_and_what_needs_a_look(client, db, logged_in):
+    save_transactions(db, logged_in, unusual(3))
+    page = dashboard(client)
+    opening = page[page.index("You have</h1>"):page.index('id="transactions"')]
+    figures = re.findall(r'<p class="fig (f\d)[^"]*"[^>]*>([^<]+)</p>', opening)
+    # 90,000 in; 1,100 of snacks and 21,000 of parties out. June has no income, so it overspent.
+    assert figures == [("f1", "₹67,900"), ("f2", "−₹22,100"), ("f3", "₹9,000")]
+    assert "You overspent in Jun 2026" in opening and "Your bank's own balance may differ." in opening
+    assert "WEDDING DINNER, 13 Jun 2026: 90×" in opening and "2 more</summary>" in opening
+    assert [html.unescape(name) for name in re.findall(r'<li>.*?<a class="link"[^>]*>([^<]+)</a>', opening)] == ["BUFFET", "PARTY"]
+    entry = client.get(re.search(r'href="(/transactions/\d+)">See the entry', opening).group(1), follow_redirects=True).get_data(as_text=True)
+    assert 'class="ring">9,000<' in entry
+
+
+def test_one_or_no_unusual_payment_needs_no_list_of_more(client, db, logged_in):
+    save_transactions(db, logged_in, unusual(1))
+    page = dashboard(client)
+    assert "One payment needs a look" in page and "more</summary>" not in page
+    db.execute("DELETE FROM transactions WHERE amount > 4000 AND type = 'Expense'")
+    db.execute("DELETE FROM user_insights")
+    db.commit()
+    page = dashboard(client)
+    assert "Nothing needs a look" in page and 'class="fig f3' not in page
+
+
 def test_empty_sections_say_what_to_do_next(client, db, logged_in):
     save_transactions(db, logged_in, months_of(netflix=None))
     page = dashboard(client)

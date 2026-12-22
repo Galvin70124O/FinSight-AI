@@ -8,6 +8,7 @@ from blueprints.auth import auth_bp
 from blueprints.goals import goals_bp
 from blueprints.main import main_bp
 from blueprints.recurring import recurring_bp
+from blueprints.transactions import transactions_bp
 from config import Config
 from database import close_db, init_db
 from utils import CSVValidationError, format_day, format_day_month, format_figure, format_inr, group_digits, plural
@@ -61,6 +62,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(goals_bp)
     app.register_blueprint(recurring_bp)
+    app.register_blueprint(transactions_bp)
     app.teardown_appcontext(close_db)
 
     @app.after_request

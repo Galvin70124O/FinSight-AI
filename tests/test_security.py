@@ -80,7 +80,7 @@ def test_an_out_of_date_form_on_a_post_only_address_lands_on_a_real_page(client,
 
 
 SIGNED_OUT = ["/", "/login", "/register", "/privacy", "/terms", "/no-such-page"]
-SIGNED_IN = ["/dashboard", "/categories", "/upload"]
+SIGNED_IN = ["/dashboard", "/transactions", "/categories", "/upload"]
 REVIEW_CSV = b"Date,Amount,Type,Description\n2026-10-03,486,Expense,UPI/ZOMATO LTD/412345678902\n"
 
 

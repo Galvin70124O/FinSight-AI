@@ -17,6 +17,7 @@ from werkzeug.utils import secure_filename
 
 from blueprints.goals import goals_section
 from blueprints.recurring import recurring_section
+from blueprints.transactions import overview_pages, read_view, view_url
 from database import get_db
 from ml import statement_parser
 from ml.categorise import CATEGORIES, UNCATEGORISED, categorise, looks_like_person
@@ -107,23 +108,29 @@ def refresh_insights(db, user_id: int) -> dict:
     return insights
 
 
+def current_insights(db, user_id: int) -> dict:
+    """The user's insights: worked out on import and kept, and worked out again only when they are missing (a
+    category changed) or were saved in an older format."""
+    insights = get_cached_insights(db, user_id)
+    if insights is None or insights.get("version") != INSIGHTS_VERSION:
+        insights = refresh_insights(db, user_id)
+    return insights
+
+
 @main_bp.route("/dashboard")
 def dashboard():
     """Render the main dashboard for authenticated users."""
     db = get_db()
     transactions = get_user_transactions(db, session["user_id"])
     df = _transactions_frame(transactions)
-    # Insights are computed on import and cached per user; recompute only if
-    # they are missing or were saved in an older format.
-    insights = get_cached_insights(db, session["user_id"])
-    if insights is None or insights.get("version") != INSIGHTS_VERSION:
-        insights = refresh_insights(db, session["user_id"])
+    insights = current_insights(db, session["user_id"])
     payload = build_dashboard_payload(df, insights)
     own_categories = _own_categories(db, session["user_id"])
     # Goals show even before any import: one added from the command menu must not vanish.
     sections = {"goals": goals_section(db, session["user_id"], df, date.today())}
     if transactions:
-        sections["recurring"] = recurring_section(db, session["user_id"], df)
+        sections["recurring"] = recurring_section(db, session["user_id"], insights)
+        sections["book"] = overview_pages(db, session["user_id"], transactions, insights, sections["recurring"])
     undo_toast = session.pop("undo_toast", None)  # a deleted goal's Undo, offered once
 
     return render_template("dashboard.html", payload=payload, transactions=transactions, categories=CATEGORIES,
@@ -462,6 +469,8 @@ def change_transaction_category(transaction_id: int):
         anchor = request.form.get("anchor", "")
         anchor = anchor if _ANCHOR.fullmatch(anchor) else None
         back = _categories_url(request.form, anchor)
+    elif request.form.get("return_to") == "transactions":
+        anchor, back = "transactions", view_url(read_view(request.form), "transactions")
     else:
         anchor, back = "transactions", url_for("main.dashboard", _anchor="transactions")
     category = request.form.get("category", "").strip()

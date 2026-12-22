@@ -4,7 +4,7 @@ from __future__ import annotations
 from flask import Blueprint, abort, flash, redirect, request, session, url_for
 
 from database import get_db
-from ml.recurring import PERIODS, find_recurring, is_dismissed, paise
+from ml.recurring import PERIODS, from_json, is_dismissed, paise
 from models import dismiss_recurring, get_dismissed, restore_recurring
 
 recurring_bp = Blueprint("recurring", __name__, url_prefix="/recurring")
@@ -18,12 +18,12 @@ def _signed_in():
     return require_login()
 
 
-def recurring_section(db, user_id: int, transactions) -> dict:
-    """What the dashboard's recurring section shows: each series with the (payee, period, paise) its button posts.
-    A dismissed one carries the stored values, not its current amount, so Restore matches exactly after a price change."""
+def recurring_section(db, user_id: int, insights: dict) -> dict:
+    """The user's repeating payments, from their kept insights: each series with the (payee, period, paise) its button
+    posts. A dismissed one carries the stored values, not its current amount, so Restore matches exactly after a price change."""
     dismissed = get_dismissed(db, user_id)
     shown, hidden = [], []
-    for series in find_recurring(transactions):
+    for series in map(from_json, insights["recurring"]):
         stored = next((d for d in dismissed if is_dismissed(series, {d})), None)
         if stored is None:
             shown.append({"series": series, "key": (series.payee, series.period_days, paise(series.amount))})
@@ -48,6 +48,10 @@ def _series() -> tuple[str, int, int]:
 def dismiss():
     payee, period, amount = _series()
     dismiss_recurring(get_db(), session["user_id"], payee, period, amount)
+    if request.form.get("return_to") == "transactions":  # its mark on an entry: back to the page it was on
+        from blueprints.transactions import read_view, view_url  # imported here: that module imports this one
+        flash(f"Dismissed {payee}. Restore it from the dismissed payments on the overview.", "at-transactions success")
+        return redirect(view_url(read_view(request.form), "transactions"))
     flash(f"Dismissed {payee}. It's under the dismissed payments below if you want it back.", "at-recurring success")
     return redirect(url_for("main.dashboard") + "#recurring")
 

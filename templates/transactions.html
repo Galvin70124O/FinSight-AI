@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, flashes_at %}
+{% from '_ledger.html' import ledger, entry, line, month_tabs %}
+{% from '_charts.html' import flow_chart %}
+
+{% block title %}{{ label ~ ' · ' if months }}Transactions · FinSight AI{% endblock %}
+{% block description %}Every entry by month, with money in, money out and the running balance, and marks on what repeats or looks unusual.{% endblock %}
+
+{% block content %}
+{% if not months %}
+<div class="bk"><div class="book">{% with title = 'No entries yet' %}{% include 'partials/empty_book.html' %}{% endwith %}</div></div>
+{% else %}
+{% set saved = month.money_in - month.money_out %}
+{% set repeats, dismissed = recurring.shown, recurring.dismissed|length %}
+{# Every form on an entry comes back to this same page. #}
+{% set back %}<input type="hidden" name="return_to" value="transactions">{% for name, value in view._asdict().items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endset %}
+{% macro brought() %}{{ line('Brought forward', bal=page.brought|fig(page.places), last=view.sort == 'new') }}{% endmacro %}
+{% macro carried() %}{% set all = page.pages == 1 and page.entries %}{{ line('Carried forward', month.money_out|fig(page.places) if all, month.money_in|fig(page.places) if all, page.carried|fig(page.places), last=view.sort == 'old') }}{% endmacro %}
+<div class="bk has-tabs">
+  {{ month_tabs(months, month.month, now=url_for('main.dashboard')) }}
+  <div class="book">
+    <div class="spread">
+      <section class="pg month-page" aria-labelledby="monthTitle">
+        <div class="month-head">
+          <h1 class="pg-title" id="monthTitle"><span>{{ label.split(' ')[0] }}</span> <span>{{ label.split(' ')[1] }}</span></h1>
+          <button class="btn month-more" type="button" data-month-more aria-expanded="false" aria-controls="monthPanel">Month summary{{ icon('down') }}</button>
+        </div>
+        <p class="month-line"><span>In <b>{{ month.money_in|inr(0) }}</b></span> <span>Out <b>{{ month.money_out|inr(0) }}</b></span> <span>Saved <b>{{ saved|inr(0) }}</b></span></p>
+        <div class="month-panel" id="monthPanel">
+          <dl class="msum">
+            <div><dt>Brought forward</dt><dd>{{ month.brought|inr }}</dd></div>
+            <div><dt>Money in</dt><dd>{{ month.money_in|inr }}</dd></div>
+            <div><dt>Money out</dt><dd>{{ month.money_out|inr }}</dd></div>
+            <div class="saved"><dt>Saved</dt><dd{% if saved|round(2) < 0 %} class="is-neg"{% endif %}>{{ saved|inr }}</dd></div>
+            <div><dt>Carried forward</dt><dd>{{ month.carried|inr }}</dd></div>
+          </dl>
+          <div class="month-keep">
+          <div class="tools">
+            {% for title, links in [('Show', filters), ('Order', sorts)] %}
+            <div><h2 id="tool{{ loop.index }}">{{ title }}</h2><div class="seg" role="group" aria-labelledby="tool{{ loop.index }}">{% for name, url, on in links %}<a href="{{ url }}"{% if on %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</div></div>
+            {% endfor %}
+            <p class="sub">{% if repeats %}{{ repeats|length|plural('payment') }} repeat{{ 's' if repeats|length == 1 }}, about {{ repeats|sum(attribute='series.yearly_cost')|inr(0) }} a year. {% else %}No repeating payments found. {% endif %}{% if dismissed %}{{ dismissed|plural('mark') }} dismissed. {% endif %}<a class="link" href="{{ url_for('main.dashboard') }}#recurring">See recurring payments</a></p>
+          </div>
+          <h2>In and out</h2>
+          {{ flow_chart(flow, axis, short_label) }}
+          </div>
+        </div>
+      </section>
+
+      <section class="pg" id="transactions" data-section="Entries" aria-labelledby="entriesTitle">
+        <h2 class="sr-only" id="entriesTitle">Entries for {{ label }}</h2>
+        {{ flashes_at('transactions') }}
+        {% if not page.whole %}
+        {% set only = {'out': 'money out only', 'in': 'money in only', 'marked': 'marked entries only'}.get(view.show) %}
+        {% set order = {'large': 'largest first', 'small': 'smallest first', 'new': 'newest first'}.get(view.sort) %}
+        <p class="lg-note">Showing {{ [only, order]|select|join(', ') }}, so the balance is hidden. <a class="link" href="{{ everything }}">Show everything by date</a></p>
+        {% endif %}
+        {% call ledger('Entries for ' ~ label, balance=page.whole) %}
+          {% if page.whole %}{{ carried() if view.sort == 'new' else brought() }}{% endif %}
+          {% for e in page.entries %}{% call entry(e, page.places, page.whole, categories, own_categories) %}{{ back }}{% endcall %}
+          {% else %}{{ line('No entries in ' ~ label ~ '.' if page.whole else 'No entries like this in ' ~ label ~ '.', bal='' if page.whole else none) }}
+          {% endfor %}
+          {% if page.whole %}{{ brought() if view.sort == 'new' else carried() }}{% endif %}
+        {% endcall %}
+        {% if page.pages > 1 %}
+        <nav class="turn" aria-label="Pages of {{ label }}">
+          {% if page.number > 1 %}<a class="link" href="{{ turn[0][1] }}#transactions" rel="prev">Previous page</a>{% endif %}
+          <span>Page {{ page.number }} of {{ page.pages }}, {{ page.total|plural('entry') if page.total == 1 else (page.total|digits) ~ ' entries' }}</span>
+          {% if page.number < page.pages %}<a class="link" href="{{ turn[1][1] }}#transactions" rel="next">Next page</a>{% endif %}
+        </nav>
+        {% endif %}
+        {% if page.whole %}<p class="lg-note">The balance is money in minus money out since your first entry. Your bank's own balance may differ.</p>{% endif %}
+        <nav class="turn" aria-label="Months">
+          {% if earlier %}<a class="link" href="{{ earlier[1] }}">Back to {{ earlier[0] }}</a>{% else %}<span>This is your first month</span>{% endif %}
+          {% if later %}<a class="link" href="{{ later[1] }}">On to {{ later[0] }}</a>{% else %}<span>This is your latest month</span>{% endif %}
+        </nav>
+      </section>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

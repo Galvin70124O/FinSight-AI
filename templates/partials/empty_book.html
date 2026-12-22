@@ -1,0 +1,25 @@
+{# A new passbook: what to do first, facing a page with nothing written on it. `title` comes from the page. #}
+{% from '_macros.html' import icon %}
+{% from '_ledger.html' import ledger, line %}
+<div class="spread">
+  <section class="pg say" aria-labelledby="emptyTitle">
+    <h1 class="say-title" id="emptyTitle">{{ title }}</h1>
+    <p>Upload a statement from your bank (CSV or Excel), or a CSV from your expense app. FinSight writes it up here: every entry with its balance, where your money goes and what next month may cost.</p>
+    <div>
+      <div class="actions">
+        <a class="btn btn-primary" href="{{ url_for('main.upload') }}">{{ icon('upload') }}Import a statement</a>
+        <form method="post" action="{{ url_for('main.load_demo_data') }}" id="demoForm" data-once>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn" type="submit" data-busy="Loading…">Load sample data</button>
+        </form>
+      </div>
+      <p class="lg-note">The sample is 8 months of made-up entries. You can upload your own later.</p>
+    </div>
+  </section>
+  <section class="pg" aria-label="An empty page of the passbook">
+    {% call ledger('Entries') %}
+      {{ line('Brought forward', bal='0') }}
+      {% for _ in range(8) %}<tr class="blank" aria-hidden="true"><td colspan="5">&nbsp;</td></tr>{% endfor %}
+    {% endcall %}
+  </section>
+</div>

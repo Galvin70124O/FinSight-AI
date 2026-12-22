@@ -1,4 +1,3 @@
-import json
 import re
 from datetime import date
 
@@ -45,13 +44,15 @@ def test_dashboard_embeds_views_for_the_buttons(client, logged_in):
     for range_name in ("month", "quarter", "year"):
         assert f'data-range="{range_name}"' in html
 
-    embedded = re.search(r'<script type="application/json" id="spendingViews">(.*?)</script>', html, re.S)
-    views = json.loads(embedded.group(1))
+    # Each range is its own chart with its numbers in a table; the buttons only choose which one shows.
+    charts = dict(re.findall(r'data-spending="(\w+)"[^>]*>(.*?)</table>', html, re.S))
+    rows = {name: re.findall(r"<tr><td>([^<]*)</td>", chart) for name, chart in charts.items()}
     # The sample data ends last month, whatever today is.
     last_month = pd.Period(date.today(), "M") - 1
-    assert views["month"]["x"][-1] == last_month.strftime("%b %Y")
-    assert len(views["month"]["x"]) == 8
-    assert views["year"]["x"][-1] == str(last_month.year)
+    assert rows["month"][-2:] == [last_month.strftime("%b %Y"), f"{(last_month + 1).strftime('%b %Y')} (forecast)"]
+    assert len(rows["month"]) == 8 + 1
+    assert rows["year"][-1] == str(last_month.year)
+    assert [name for name in charts if f'data-spending="{name}" hidden' in html] == ["quarter", "year"]
 
 
 def test_empty_dashboard_has_no_range_buttons(client, logged_in):

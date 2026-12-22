@@ -58,9 +58,10 @@
   {% set groups, rows = [], [] %}
   {% for label in flow.labels %}
     {% set money_in, money_out = flow.income[loop.index0], flow.expense[loop.index0] %}
+    {% set saved = money_in - money_out %}
     {% set _ = groups.append({'label': label, 'bars': [('', money_in), ('out', money_out)],
-                              'say': label ~ ': ' ~ money_in|inr(0) ~ ' in, ' ~ money_out|inr(0) ~ ' out, ' ~ (money_in - money_out)|inr(0) ~ ' saved'}) %}
-    {% set _ = rows.append([label, money_in|inr(0), money_out|inr(0), (money_in - money_out)|inr(0)]) %}
+                              'say': label ~ ': ' ~ money_in|inr(0) ~ ' in, ' ~ money_out|inr(0) ~ ' out, ' ~ (saved|abs)|inr(0) ~ (' overspent' if saved < 0 else ' saved')}) %}
+    {% set _ = rows.append([label, money_in|inr(0), money_out|inr(0), saved|inr(0)]) %}
   {% endfor %}
   {{ chart('Bar chart of money in and money out for each month.', groups, axis.tickvals or [], axis.ticktext or [], current) }}
   {{ numbers(['Month', 'In', 'Out', 'Saved'], rows) }}

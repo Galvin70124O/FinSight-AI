@@ -43,6 +43,7 @@ def detect_anomalies(transactions_df: pd.DataFrame) -> list[dict]:
                     "amount": round(float(row["Amount"]), 2),
                     "typical": round(median, 2),
                     "ratio": round(float(row["Amount"]) / median, 1) if median else None,
+                    **({"id": int(row["Id"])} if "Id" in row else {}),  # which entry to mark
                 }
             )
 

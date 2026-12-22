@@ -44,7 +44,7 @@
     {# (label, icon, address, whether this page is it). The phone's tab bar adds Import, a button in the desktop bar. #}
     {% set pages = [
       ('Overview', 'book', dash, endpoint in ('main.dashboard', 'main.index')),
-      ('Transactions', 'list', url_for('main.dashboard') ~ '#transactions', False),
+      ('Transactions', 'list', url_for('transactions.month_page'), endpoint.startswith('transactions.')),
       ('Categories', 'tag', url_for('main.categories'), endpoint == 'main.categories'),
       ('Goals', 'target', dash ~ '#goals', endpoint.startswith('goals.')),
     ] %}
@@ -119,6 +119,7 @@
     <script type="application/json" id="paletteCommands">
       {{ [
         {'group': 'Go to', 'label': 'Overview', 'href': url_for('main.dashboard')},
+        {'group': 'Go to', 'label': 'Transactions', 'href': url_for('transactions.month_page')},
         {'group': 'Go to', 'label': 'Import a statement', 'href': url_for('main.upload')},
         {'group': 'Go to', 'label': 'Categories', 'href': url_for('main.categories')},
         {'group': 'Go to', 'label': 'Savings goals', 'href': url_for('main.dashboard') ~ '#goals'},
