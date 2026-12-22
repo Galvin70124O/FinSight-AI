@@ -65,6 +65,26 @@ def test_one_or_no_unusual_payment_needs_no_list_of_more(client, db, logged_in):
     assert "Nothing needs a look" in page and 'class="fig f3' not in page
 
 
+def test_many_unusual_payments_are_counted_in_full_but_not_all_listed(client, db, logged_in):
+    snacks = [{"Date": f"2026-06-{n % 28 + 1:02d}", "Category": "Dining", "Amount": 100.0, "Type": "Expense", "Description": f"SNACK {n}"} for n in range(60)]
+    parties = [{"Date": f"2026-06-{n + 1:02d}", "Category": "Dining", "Amount": 5000.0 + n, "Type": "Expense", "Description": f"PARTY {n}"} for n in range(25)]
+    save_transactions(db, logged_in, pd.DataFrame(snacks + parties))
+    page = dashboard(client)
+    assert "25 payments need a look" in page and "24 more</summary>" in page
+    odd = re.search(r'<ul class="odd-list">.*?</ul>', page, re.S).group(0)
+    assert re.findall(r">(PARTY \d+)</a>", odd) == [f"PARTY {n}" for n in range(23, 13, -1)]  # the ten after the biggest
+    assert "And 14 smaller ones, each marked on its own entry." in page
+
+
+def test_the_last_entries_show_money_in_as_well_as_out(client, db, logged_in):
+    save_transactions(db, logged_in, pd.DataFrame([
+        {"Date": "2026-06-01", "Category": "Rent", "Amount": 20000.0, "Type": "Expense", "Description": "RENT"},
+        {"Date": "2026-06-02", "Category": "Salary", "Amount": 80000.0, "Type": "Income", "Description": "SALARY ACME"}]))
+    page = dashboard(client)
+    last = page[page.index('id="transactionsTable"'):]
+    assert re.search(r'class="n out">(?:<[^>]+>)?20,000<', last) and re.search(r'class="n inn">80,000<', last)
+
+
 def test_empty_sections_say_what_to_do_next(client, db, logged_in):
     save_transactions(db, logged_in, months_of(netflix=None))
     page = dashboard(client)

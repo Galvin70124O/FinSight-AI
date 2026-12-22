@@ -12,7 +12,6 @@ REQUIRED_COLUMNS = ["Date", "Amount", "Type", "Description"]
 COLUMNS = ["Date", "Category", "Amount", "Type", "Description"]  # Category is optional; blank ones are filled in on import
 logger = logging.getLogger(__name__)
 TOP_CATEGORIES = 7
-ANOMALY_LIMIT = 10  # the newest ones; the dashboard says how many more there are
 OTHER_CATEGORIES = "Everything else"  # not "Other": users often have a category of that name
 
 
@@ -133,7 +132,6 @@ def empty_dashboard_payload() -> dict[str, Any]:
             "savings_rate": 0.0,
             "health_score": None,
         },
-        "recent_transactions": [],
         "month_on_month": None,
         "insight": "Upload a transaction file to begin generating insights.",
         "charts": {},
@@ -141,7 +139,7 @@ def empty_dashboard_payload() -> dict[str, Any]:
             "category_distribution": [],
             "income_vs_expense": {"labels": [], "income": [], "expense": []},
         },
-        "insights": {"forecast": None, "anomalies": [], "anomaly_count": 0, "health": None, "tip": None},
+        "insights": {"forecast": None, "health": None, "tip": None},
     }
 
 
@@ -342,7 +340,7 @@ def month_on_month(labels: list[str], income: list[float], expense: list[float])
     }
 
 
-def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, Any] | None = None, recent_limit: int = 10) -> dict[str, Any]:
+def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, Any] | None = None) -> dict[str, Any]:
     """Create layout-ready analytics for the dashboard.
 
     ``insights`` is the cached output of ml.pipeline.compute_insights for this user.
@@ -373,10 +371,6 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
     yearly_summary = period_totals(expense_df, "Y", first_month.asfreq("Y"), last_month.asfreq("Y"))
 
     category_totals = expense_df.groupby("Category")["Amount"].sum().sort_values(ascending=False)
-
-    recent_transactions_df = transactions_df.sort_values("Date", ascending=False).head(recent_limit).copy()
-    recent_transactions_df["Date"] = recent_transactions_df["Date"].dt.strftime("%Y-%m-%d")
-    recent_transactions = recent_transactions_df.to_dict("records")
 
     category_frame = category_totals.reset_index()
     category_frame.columns = ["Category", "Total"]
@@ -422,7 +416,6 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
             "savings_rate": savings_rate,
             "health_score": health["score"] if health else None,
         },
-        "recent_transactions": recent_transactions,
         "month_on_month": month_on_month(monthly_summary["Label"].tolist(), monthly_income["Total"].tolist(), monthly_summary["Total"].tolist()),
         "insight": insight,
         "charts": charts,
@@ -436,8 +429,6 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
         },
         "insights": {
             "forecast": insights.get("forecast"),
-            "anomalies": insights.get("anomalies", [])[:ANOMALY_LIMIT],
-            "anomaly_count": len(insights.get("anomalies", [])),
             "health": health,
             "tip": spending_tip(expense_df, months),
         },
