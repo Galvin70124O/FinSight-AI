@@ -1,17 +1,17 @@
 # FinSight AI
 
-FinSight AI is a personal-finance dashboard. You import your bank statement
-as your bank's website gives it (CSV or Excel), or a CSV of your own; when rows
-have no category, FinSight suggests one and you check it before saving. It shows
-where your money goes: income against
-spending month by month, spending by category, a forecast for next month with
-an honest range, unusual transactions, and a health score you can see the
-working for. Amounts are shown in rupees with Indian digit grouping
+FinSight AI turns your bank statement into a passbook you can read. You import
+the statement as your bank's website gives it (CSV or Excel), or a CSV of your
+own; when rows have no category, FinSight suggests one and you check it before
+saving. Each month is a page of entries with money out, money in and a running
+balance, and marks on the payments that repeat or look unusual. The overview adds
+spending by category, a forecast for next month with its range, and a health
+score with its working. Amounts are in rupees with Indian digit grouping
 (₹1,25,000).
 
-Built with Flask, pandas, scikit-learn and Plotly.js. Data is stored in SQLite
-locally or Postgres in production. Fonts and the chart library are served by
-the app itself, so pages make no requests to other sites.
+Built with Flask, pandas and scikit-learn. Data is stored in SQLite locally or
+Postgres in production. The charts are plain HTML and the app serves its own
+font, so pages make no requests to other sites.
 
 ## Screenshots
 
@@ -21,18 +21,17 @@ Real captures of the app with the bundled sample data, in both themes.
 | --- | --- | --- | --- | --- |
 | Landing | [![Landing page, light](docs/screenshots/landing-1440-light.png)](docs/screenshots/landing-1440-light.png) | [![Landing page, dark](docs/screenshots/landing-1440-dark.png)](docs/screenshots/landing-1440-dark.png) | [![Landing page on a phone, light](docs/screenshots/landing-390-light.png)](docs/screenshots/landing-390-light.png) | [![Landing page on a phone, dark](docs/screenshots/landing-390-dark.png)](docs/screenshots/landing-390-dark.png) |
 | Overview | [![Overview with sample data, light](docs/screenshots/dashboard-1440-light.png)](docs/screenshots/dashboard-1440-light.png) | [![Overview with sample data, dark](docs/screenshots/dashboard-1440-dark.png)](docs/screenshots/dashboard-1440-dark.png) | [![Overview on a phone, light](docs/screenshots/dashboard-390-light.png)](docs/screenshots/dashboard-390-light.png) | [![Overview on a phone, dark](docs/screenshots/dashboard-390-dark.png)](docs/screenshots/dashboard-390-dark.png) |
-| Savings goals | [![Savings goals with two goals, light](docs/screenshots/goals-1440-light.png)](docs/screenshots/goals-1440-light.png) | [![Savings goals with two goals, dark](docs/screenshots/goals-1440-dark.png)](docs/screenshots/goals-1440-dark.png) | [![Savings goals on a phone, light](docs/screenshots/goals-390-light.png)](docs/screenshots/goals-390-light.png) | [![Savings goals on a phone, dark](docs/screenshots/goals-390-dark.png)](docs/screenshots/goals-390-dark.png) |
-| Savings goals, none yet | [![Savings goals before any are added, light](docs/screenshots/goals-empty-1440-light.png)](docs/screenshots/goals-empty-1440-light.png) | [![Savings goals before any are added, dark](docs/screenshots/goals-empty-1440-dark.png)](docs/screenshots/goals-empty-1440-dark.png) | [![Savings goals before any are added on a phone, light](docs/screenshots/goals-empty-390-light.png)](docs/screenshots/goals-empty-390-light.png) | [![Savings goals before any are added on a phone, dark](docs/screenshots/goals-empty-390-dark.png)](docs/screenshots/goals-empty-390-dark.png) |
-| Recurring payments | [![Recurring payments with one dismissed, light](docs/screenshots/recurring-1440-light.png)](docs/screenshots/recurring-1440-light.png) | [![Recurring payments with one dismissed, dark](docs/screenshots/recurring-1440-dark.png)](docs/screenshots/recurring-1440-dark.png) | [![Recurring payments on a phone, light](docs/screenshots/recurring-390-light.png)](docs/screenshots/recurring-390-light.png) | [![Recurring payments on a phone, dark](docs/screenshots/recurring-390-dark.png)](docs/screenshots/recurring-390-dark.png) |
-| Recurring payments, none found | [![Recurring payments with too little history, light](docs/screenshots/recurring-empty-1440-light.png)](docs/screenshots/recurring-empty-1440-light.png) | [![Recurring payments with too little history, dark](docs/screenshots/recurring-empty-1440-dark.png)](docs/screenshots/recurring-empty-1440-dark.png) | [![Recurring payments with too little history on a phone, light](docs/screenshots/recurring-empty-390-light.png)](docs/screenshots/recurring-empty-390-light.png) | [![Recurring payments with too little history on a phone, dark](docs/screenshots/recurring-empty-390-dark.png)](docs/screenshots/recurring-empty-390-dark.png) |
+| Transactions | [![A month of entries with two kinds of mark, light](docs/screenshots/transactions-1440-light.png)](docs/screenshots/transactions-1440-light.png) | [![A month of entries with two kinds of mark, dark](docs/screenshots/transactions-1440-dark.png)](docs/screenshots/transactions-1440-dark.png) | [![A month of entries on a phone, light](docs/screenshots/transactions-390-light.png)](docs/screenshots/transactions-390-light.png) | [![A month of entries on a phone, dark](docs/screenshots/transactions-390-dark.png)](docs/screenshots/transactions-390-dark.png) |
+| Savings goal | [![Goal form, light](docs/screenshots/goal-1440-light.png)](docs/screenshots/goal-1440-light.png) | [![Goal form, dark](docs/screenshots/goal-1440-dark.png)](docs/screenshots/goal-1440-dark.png) | [![Goal form on a phone, light](docs/screenshots/goal-390-light.png)](docs/screenshots/goal-390-light.png) | [![Goal form on a phone, dark](docs/screenshots/goal-390-dark.png)](docs/screenshots/goal-390-dark.png) |
 | Import | [![Import page, light](docs/screenshots/upload-1440-light.png)](docs/screenshots/upload-1440-light.png) | [![Import page, dark](docs/screenshots/upload-1440-dark.png)](docs/screenshots/upload-1440-dark.png) | [![Import page on a phone, light](docs/screenshots/upload-390-light.png)](docs/screenshots/upload-390-light.png) | [![Import page on a phone, dark](docs/screenshots/upload-390-dark.png)](docs/screenshots/upload-390-dark.png) |
 | Column screen | [![Column screen for an unknown bank layout, light](docs/screenshots/import-columns-1440-light.png)](docs/screenshots/import-columns-1440-light.png) | [![Column screen for an unknown bank layout, dark](docs/screenshots/import-columns-1440-dark.png)](docs/screenshots/import-columns-1440-dark.png) | [![Column screen for an unknown bank layout on a phone, light](docs/screenshots/import-columns-390-light.png)](docs/screenshots/import-columns-390-light.png) | [![Column screen for an unknown bank layout on a phone, dark](docs/screenshots/import-columns-390-dark.png)](docs/screenshots/import-columns-390-dark.png) |
 | Category review | [![Category review step, light](docs/screenshots/import-review-1440-light.png)](docs/screenshots/import-review-1440-light.png) | [![Category review step, dark](docs/screenshots/import-review-1440-dark.png)](docs/screenshots/import-review-1440-dark.png) | [![Category review on a phone, light](docs/screenshots/import-review-390-light.png)](docs/screenshots/import-review-390-light.png) | [![Category review on a phone, dark](docs/screenshots/import-review-390-dark.png)](docs/screenshots/import-review-390-dark.png) |
 | Categories | [![Categories page, light](docs/screenshots/categories-1440-light.png)](docs/screenshots/categories-1440-light.png) | [![Categories page, dark](docs/screenshots/categories-1440-dark.png)](docs/screenshots/categories-1440-dark.png) | [![Categories page on a phone, light](docs/screenshots/categories-390-light.png)](docs/screenshots/categories-390-light.png) | [![Categories page on a phone, dark](docs/screenshots/categories-390-dark.png)](docs/screenshots/categories-390-dark.png) |
 | Error page | [![Friendly error page, light](docs/screenshots/error-500-1440-light.png)](docs/screenshots/error-500-1440-light.png) | [![Friendly error page, dark](docs/screenshots/error-500-1440-dark.png)](docs/screenshots/error-500-1440-dark.png) | [![Friendly error page on a phone, light](docs/screenshots/error-500-390-light.png)](docs/screenshots/error-500-390-light.png) | [![Friendly error page on a phone, dark](docs/screenshots/error-500-390-dark.png)](docs/screenshots/error-500-390-dark.png) |
 
-To refresh them (and the pictures on the landing page), see
-[Screenshots](#regenerating-the-screenshots) below.
+Sign-in, sign-up, privacy, terms, the 404 page, the first-run overview and the
+phone's month summary are in [docs/screenshots](docs/screenshots). To take them all
+again, see [Regenerating the screenshots](#regenerating-the-screenshots).
 
 ## Features
 
@@ -63,17 +62,26 @@ To refresh them (and the pictures on the landing page), see
   current category, Uncategorized first and searchable. Change all of a
   merchant's transactions at once, or open it and change single
   transactions. Picking a category saves it straight away, and a toast
-  offers Undo, which puts back every row's earlier category. Single
-  transactions can also be changed from the overview's latest transactions.
+  offers Undo, which puts back every row's earlier category. Any entry on the
+  transactions page or the overview can be changed the same way.
 - **Load sample data** on an empty overview: eight months of sample
   transactions loaded into your account only.
-- Balance, plus this month's income, spending and savings, each compared with
-  last month.
+- **An overview that answers first**: what you have, what you saved this month
+  compared with last month, and the biggest payment that needs a look. The balance
+  counts from your first imported entry, so your bank's own may differ.
+- **Transactions by month**: tabs on the page edge turn the months, and group by
+  year once there are more than 12. The database reads one month at a time, 50
+  entries to a page. Show money in, money out or marked entries only, and order by
+  date or amount. The running balance is hidden when a filter or an order by amount
+  would make it misleading.
+- **Marks on the entries**: a red ring on an unusual amount ("18× usual") and a
+  loop on a payment that repeats ("Monthly"). Open a mark to see why it is there,
+  or to dismiss it.
 - Charts: income and spending per month, spending by category (the top seven
   and "Everything else", so shares add up to 100%), and spending over time with
-  next month's 80% forecast range drawn as a band. Months are grouped by year
-  and month ("Jan 2025"), so different years never merge.
-- Unusual-transaction list (the newest 10, with a count of the rest).
+  next month's 80% forecast range as a dashed bar. Each one has "Show the
+  numbers". Months are grouped by year and month ("Jan 2025"), so different years
+  never merge.
 - Financial health score with a breakdown of what each part added and cost.
 - **Recurring payments**: the same payee at about the same amount and a steady
   gap (weekly to yearly), three times or more, with when it was last paid, when
@@ -114,18 +122,20 @@ Run the tests with:
 python -m pytest
 ```
 
+GitHub runs the same tests on every pull request
+(`.github/workflows/tests.yml`), with no secrets and only throwaway databases.
+
 ### Regenerating the screenshots
 
 ```bash
 python scripts/screenshots.py
 ```
 
-This starts the app on a throwaway database, signs up a sample user, loads the
-sample data and saves `docs/screenshots/*.png` (landing, import, the category
-review step for a made-up statement, and overview, at 1440 and 390 px, light
-and dark) and the landing-page pictures in `static/img/`. It needs the dev
+This starts the app on a throwaway database, signs up made-up users, loads the
+sample data and two made-up statements, and saves every page to
+`docs/screenshots/` at 1440 and 390 px, light and dark. It needs the dev
 requirements (Playwright) and Google Chrome, or Playwright's own Chromium
-(`playwright install chromium`); nothing from the run is kept.
+(`playwright install chromium`); only the pictures are kept.
 
 ### Configuration
 
@@ -346,104 +356,28 @@ config.py            Settings from environment variables
 database.py          SQLite / Postgres connection and schema
 models.py            Users, transactions, cached insights, category corrections, goals, dismissals, account deletion
 utils.py             CSV cleaning, dashboard numbers, chart specs, ₹ formatting
-blueprints/          Routes (auth, overview, import, sample data, goals, recurring, privacy, terms)
+blueprints/          Routes (auth, overview, transactions, import, sample data, goals, recurring, privacy, terms)
 ml/                  Forecast, anomaly detection, health score, categories (rules + model), recurring payments, goals
-templates/           Pages (Jinja)
+templates/           Pages (Jinja); _ledger.html draws the entries, _charts.html the charts
 static/style.css     The design system: tokens first, then components
-static/app.js        Theme, charts, filters, command palette
-static/fonts/        Newsreader and IBM Plex Sans (OFL 1.1), self-hosted
-static/vendor/       plotly-basic 2.27.0 (MIT), self-hosted
-static/img/          Landing-page captures made by scripts/screenshots.py
+static/app.js        Chart read-outs, category saving, Undo, command menu
+static/theme.js      Light or dark, applied before the first paint
+static/fonts/        Anek Latin (OFL 1.1), self-hosted
 scripts/             screenshots.py, train_categoriser.py
-docs/screenshots/    README screenshots
+DESIGN.md            How the design works: colours, type, layout, components
+docs/DECISIONS.md    Choices already made, and why
+docs/screenshots/    Every page, in both themes and two sizes
+.github/workflows/   Tests on pull requests
 dataset/             Sample data, and the made-up seed descriptions the category model learns from
 tests/               pytest suite
 ```
 
 ## Design system
 
-A calm, light-first look for a money app: one deep blue accent, large figures
-in tabular numerals, and hairline rules between sections instead of boxed
-cards. Light is the default; a dark theme is available from the sun/moon
-button (saved in `localStorage` as `finsight-theme` and applied in `<head>`
-before the first paint). All tokens are at the top of `static/style.css`;
-change them there, not in components.
+FinSight looks like a bank passbook: facing pages with a stitched fold, month tabs
+on the edge, and near-black ink on neutral white with one copper accent. Light is
+the default, and the button in the top bar switches to dark.
 
-**Colour (light / dark).** Every text colour passes WCAG AA (4.5:1) on every
-surface in both themes.
-
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `--bg` | `#F7F8FA` | `#0F1114` | Page |
-| `--surface` | `#FFFFFF` | `#16181C` | Auth card, palette, inputs |
-| `--surface-2` | `#EFF1F4` | `#1D2025` | Active nav, hovered rows, chart placeholders, meter tracks |
-| `--line` / `--line-strong` | `#E2E5EA` / `#C9CED6` | `#262A31` / `#3A4049` | Hairline dividers / control borders |
-| `--ink` / `--ink-2` / `--muted` | `#14171C` / `#454C58` / `#5F6774` | `#ECEEF1` / `#B9BFC8` / `#939AA5` | Text / secondary text / labels |
-| `--accent` | `#2447B8` | `#6B8AEA` | The one action colour, links, the main data series |
-| `--good` / `--bad` | `#17703F` / `#B3261E` | `#4CC38A` / `#F28B82` | A change in your favour / against you, overspend, unusual amounts |
-| `--chart-muted` | `#7C8594` | `#6F7785` | The second, quiet chart series |
-
-Colour never carries meaning alone: changes have an arrow and a `+` or `−`
-sign (a real minus, U+2212), and "bad" amounts are also named in words.
-
-**Type.** Two families, both self-hosted (`static/fonts/`):
-
-- **Newsreader 500** only for page headings (`.page-title`, 28–32 px) and the
-  one hero balance (`.figure-hero`, 40–52 px). Landing headings use it too.
-- **IBM Plex Sans 400–600** for everything else: body 16/24, labels and
-  secondary text 14/20, section titles 18/24 medium, KPI figures 22–28 px.
-  Every number uses `font-variant-numeric: tabular-nums` so columns line up.
-
-Headings use `text-wrap: balance`. Nothing meant to be read is under 13 px.
-
-**Shape.** A deliberate radius scale: `--r-xs` 4 px for tags and keyboard
-hints, `--r-sm` 8 px for buttons, inputs and selects, `--r-md` 12 px for
-floating panels (auth card, command palette) and screenshot frames, and
-`--r-full` only for filter chips and the avatar. Spacing is a 4 px scale
-(`--s1`…`--s24`). Shadows appear only on the command palette; everything at
-rest is flat, separated by a tone step or a hairline.
-
-**Layout.**
-
-- **Signed out** (landing, sign in, register, privacy, terms, 404): a plain top
-  bar (logo, theme, Sign in, Create account) and a footer with the year from the
-  server clock.
-- **Signed in:** a 232 px labelled sidebar on desktop. Under 900 px it is
-  replaced by a top bar (search, theme, log out) and a fixed bottom tab bar
-  (Overview, Spending, Transactions, Import) padded for the phone's safe areas.
-- **Overview order:** title and period, KPI row (balance, then this month's
-  income, spending and savings with the change from last month), income and
-  spending beside where your money goes, spending with the forecast band, a
-  short plain-language summary, health score, unusual transactions, recent
-  transactions.
-
-**Charts.** `utils.py` builds each chart as a JSON spec (data, ₹ hover text,
-₹ axis ticks with Indian grouping); `static/app.js` draws it with plotly-basic
-and styles it from the tokens: one accent series, a muted grey second series,
-faint horizontal gridlines only, axes starting at ₹0, no legend box (an HTML
-legend sits above the chart). Each chart frame keeps its final height and
-shows a placeholder until it is drawn, a plain message if the script cannot
-load, and a "Show the numbers" table as the text version. On phones only about
-four month labels are shown. The category split is an HTML ranked bar list, not
-a chart.
-
-**Motion.** Little and short. Buttons press to 98% for 100 ms; colours change
-over 150 ms; landing sections rise 16 px once as they scroll into view. Chart
-placeholders pulse gently while loading; nothing else loops. Figures never count up
-(money must never show a wrong number, even for a moment), and the command
-palette opens instantly because it is a keyboard action.
-`prefers-reduced-motion` keeps fades and drops all movement.
-
-**Accessibility.** Every control shows a 2 px `:focus-visible` ring in the
-accent colour; there is a skip link, icon buttons are labelled, the command
-palette uses combobox/listbox roles, each chart has a table version, and the
-category list is plain text.
-
-**Touch.** Hover styles only apply with a mouse or trackpad; controls have no
-tap flash or double-tap delay; on touch screens every control is at least
-44 px and form fields are 16 px, so iOS does not zoom.
-
-**Out of bounds for this design:** gradients, glows, glass or blur panels,
-violet accents, icons in tinted squares, sparklines on KPIs, bento grids of
-cards, pill labels above headings, tiny uppercase labels, emoji, and a second
-accent colour.
+[DESIGN.md](DESIGN.md) has the colours, type, layout and components, and
+[docs/DECISIONS.md](docs/DECISIONS.md) has the reasons behind them. All values are at
+the top of `static/style.css`; change them there and nowhere else.
