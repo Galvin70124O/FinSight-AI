@@ -52,7 +52,7 @@ html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 body {
   display: flex; flex-direction: column; margin: 0; min-height: 100vh; min-height: 100svh;
   background: var(--bg); color: var(--ink); caret-color: var(--copper);
-  font: 400 16px/1.45 var(--font); -webkit-font-smoothing: antialiased;
+  font: 400 16px/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
 }
 h1, h2, h3, p, ol, ul, dl, dd, figure, table, fieldset { margin: 0; padding: 0; }
 h1, h2, h3 { font-weight: 650; line-height: 1.05; text-wrap: balance; }
@@ -275,8 +275,11 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .tools { display: grid; gap: 14px; justify-items: start; margin-bottom: 26px; }
 .pg .tools h2 { margin-bottom: 6px; font-size: 15px; font-weight: 600; }
 
-/* Beside a long page of entries, the filters and the chart follow along instead of leaving the left page blank. */
+/* Beside a long page of entries, the filters and the chart follow along instead of leaving the left page blank.
+   .flip puts a spread's words on the right page; they still come first when the pages stack. */
 @media (min-width: 1181px) {
+  .flip > .pg:first-child { order: 2; border-left: 2px dashed var(--rule); }
+  .flip > .pg:last-child { border-left: 0; }
   .month-page { display: flex; flex-direction: column; }
   .month-panel { flex: 1; }
   .month-keep { position: sticky; top: 24px; }
@@ -377,7 +380,8 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .dropzone .icon { width: 28px; height: 28px; }
 .dropzone-title { font-size: 21px; font-weight: 650; overflow-wrap: anywhere; }
 .prose > * + * { margin-top: 10px; }
-.prose ol { display: grid; gap: 10px; padding-left: 1.2em; list-style: decimal; }
+.prose ol, .prose ul { display: grid; gap: 10px; padding-left: 1.2em; list-style: decimal; }
+.prose ul { gap: 4px; list-style: square; }
 .prose li::marker { color: var(--muted); }
 
 .merchant {
@@ -425,14 +429,10 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .cat-row .cat-desc { overflow-wrap: anywhere; }
 .cat-row .amount { font-stretch: 84%; font-weight: 500; }
 
-.map-form { max-width: 900px; margin-top: 26px; }
-.map-problems > div { display: grid; gap: 8px; min-width: 0; }
-.map-problems ul { display: grid; gap: 4px; padding-left: 1.2em; list-style: disc; }
-.map-problems { max-width: 900px; }
-.map-dates { display: grid; justify-items: start; gap: 2px; margin-bottom: 30px; }
+.map-dates { display: grid; justify-items: start; gap: 2px; margin-top: 30px; }
 .map-dates legend { margin-bottom: 6px; font-weight: 600; text-wrap: balance; }
 .map-choice { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-variant-numeric: tabular-nums; cursor: pointer; }
-.map-row { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; gap: 8px 26px; align-items: start; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.map-row { display: grid; grid-template-columns: minmax(0, 1fr) 14.5rem; gap: 8px 22px; align-items: start; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .map-head { padding: 0 0 6px; border-bottom: 1.5px solid var(--ink); color: var(--muted); font-size: 13px; font-weight: 500; }
 .map-name { display: grid; gap: 2px; min-width: 0; }
 .map-name b { font-weight: 600; overflow-wrap: anywhere; }
@@ -441,7 +441,9 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 18px; height: 1
 .map-row .select { width: 100%; }
 /* A column left as "Not needed" steps back, so the few in use stand out in a wide file. */
 .map-row:has(option[value="ignore"]:checked) .map-name b { color: var(--muted); font-weight: 400; }
-.map-form .review-actions { margin: 24px 0 -38px; padding-inline: 0; }
+.map-blank > summary { min-height: 44px; padding-top: 11px; color: var(--muted); font-size: 15px; }
+.map-show, .map-hide { color: var(--copper-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.map-blank[open] .map-show, .map-blank:not([open]) .map-hide { display: none; }
 
 /* ---------- Reading pages ---------- */
 .legal-head { align-self: start; position: sticky; top: 0; }
@@ -613,7 +615,6 @@ button, .btn, .seg, .tab, .nav-link, .tabs, summary { -webkit-user-select: none;
   .goals li { grid-template-columns: minmax(0, 1fr); }
   .goal-actions { justify-content: flex-start; }
   .review-actions { margin: 20px -16px -26px; padding-inline: 16px; }
-  .map-form .review-actions { margin: 20px -16px -26px; padding-inline: 16px; }
   .review-actions .form-actions { flex: 1; } .review-actions .btn-primary { flex: 1; }
   .cat-row { grid-template-columns: minmax(0, 1fr) auto; }
   .cat-row .cat-desc { grid-column: 1; } .cat-row .cat-date { grid-row: 1; grid-column: 1; } .cat-row .amount { grid-row: 1; grid-column: 2; text-align: right; }

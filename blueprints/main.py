@@ -17,6 +17,7 @@ from werkzeug.utils import secure_filename
 
 from blueprints.goals import goals_section
 from blueprints.recurring import recurring_section
+from blueprints.sample_book import sample_book
 from blueprints.transactions import overview_pages, read_view, view_url
 from database import get_db
 from ml import statement_parser
@@ -71,7 +72,7 @@ def index():
     """Render the landing experience for guests and redirect authenticated users to the dashboard."""
     if "user_id" in session:
         return dashboard()
-    return render_template("landing.html")
+    return render_template("landing.html", book=sample_book(request.args.get("month", "")))
 
 
 @main_bp.route("/privacy")
