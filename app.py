@@ -18,10 +18,8 @@ csrf = CSRFProtect()
 # Scripts, styles, fonts and the chart library are all served by the app itself, so 'self' covers them.
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
-    # Plotly adds empty <style> blocks and fills them from script. This is the hash of an empty block, so it
-    # lets those in and no inline CSS text at all.
-    "style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='",
-    "style-src-attr 'unsafe-inline'",  # the widths of the overview's category bars and health meter
+    "style-src 'self'",
+    "style-src-attr 'unsafe-inline'",  # the sizes of chart bars, which come from the figures
     "img-src 'self' data:",  # the select arrow in style.css is an SVG data URL
     "object-src 'none'",
     "base-uri 'self'",

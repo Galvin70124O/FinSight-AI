@@ -1,3 +1,2 @@
-# Vendored third-party files stay byte-identical to their release (no line-ending conversion).
-static/vendor/* -text
+# Font files stay byte-identical to their release (no line-ending conversion).
 static/fonts/*.woff2 binary

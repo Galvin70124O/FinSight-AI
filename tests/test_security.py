@@ -96,6 +96,7 @@ def test_every_page_sends_the_security_headers_and_runs_no_inline_script(app, cl
         assert response.headers.get("Referrer-Policy") == "same-origin", path
         policy = response.headers.get("Content-Security-Policy", "")
         assert "default-src 'self'" in policy and "frame-ancestors 'none'" in policy and "unsafe-eval" not in policy, path
+        assert "style-src 'self';" in policy, path  # stylesheets from this app only, and no <style> blocks
         assert "script-src" not in policy or "script-src 'self';" in policy + ";", path
         # What the policy blocks: a <script> with code in it. JSON data blocks are never run, so they stay.
         for tag in re.findall(r"<script\b[^>]*>", response.get_data(as_text=True)):
