@@ -67,7 +67,8 @@ summary::-webkit-details-marker { display: none; }
 svg { flex: none; }
 [hidden] { display: none !important; }
 ::selection { background: var(--ink); color: var(--bg); }
-:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+:focus-visible, .input:focus-within { outline: 2px solid var(--copper); outline-offset: 2px; }  /* within: a date field's calendar button */
+html:has(.review-actions) { scroll-padding-bottom: 100px; }  /* Tab must not leave a field behind the bar stuck to the bottom */
 
 .icon { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
 .num, .fig, .n { font-variant-numeric: tabular-nums; }
@@ -84,7 +85,7 @@ svg { flex: none; }
 /* Figures are the display type: condensed, heavy, and sized to their own length so crores still fit. */
 .fig { font-stretch: 78%; font-weight: 700; line-height: 0.86; letter-spacing: -0.015em; white-space: nowrap; }
 .fit { container-type: inline-size; }
-.fit .fig { font-size: min(var(--max), 100cqw / (var(--n) * 0.37)); }
+.fit .fig { font-size: min(var(--max), 100cqw / (var(--n) * 0.37 + 0.15)); }  /* the extra: "−" and "₹" are wider than a digit */
 
 /* ---------- Buttons and controls: 1.5px ink, softly rounded ---------- */
 .btn {
@@ -512,7 +513,7 @@ button, .btn, .seg, .tab, .nav-link, .tabs, summary { -webkit-user-select: none;
 /* Fingers need 44px targets and 16px fields (iOS zooms into anything smaller). In the ledger the extra height
    overlaps the row's own padding, so rows stay as close together as they look. */
 @media (pointer: coarse) {
-  .seg > *, .select, .m-rows > summary, .m-remember, .m-toggle, .toast-undo, .map-choice, .text-btn, .nums > summary, .need summary, .turn a, .contents a, .tabs a, .tabs .by-year a { min-height: 44px; }
+  .seg > *, .select, .m-rows > summary, .m-remember, .m-toggle, .toast-undo, .map-choice, .text-btn, .mk .text-btn, .nums > summary, .need summary, .turn a, .contents a, .tabs a, .tabs .by-year a { min-height: 44px; }
   .select, .input, .palette-search input { font-size: 16px; }
   .lg .row-edit .select, .mk summary { min-height: 44px; margin-block: -10px; }
   .lg .row-edit .select { padding-right: 15px; border-bottom: 0; background: var(--chevron) no-repeat right center / 11px; font-size: 16px; }  /* an underline that far down would cross the figures */
@@ -555,7 +556,8 @@ button, .btn, .seg, .tab, .nav-link, .tabs, summary { -webkit-user-select: none;
 /* ---------- Phone: details on the first line, figures lined up in their columns below ---------- */
 @media (max-width: 760px) {
   :root { --side: 16px; }
-  html { scroll-padding-top: 12px; }
+  html { scroll-padding: 12px 0 calc(72px + env(safe-area-inset-bottom, 0px)); }
+  html:has(.review-actions) { scroll-padding-bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
   body.signed-in { padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px)); }
   .bar { gap: 4px; padding: calc(6px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 6px calc(16px + env(safe-area-inset-left, 0px)); }
   .signed-in .nav, .signed-in .bar .btn, .bar .on-desk { display: none; }

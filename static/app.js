@@ -43,7 +43,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ---------- Charts: the server draws them; pointing at a bar puts its figures in the line above ----------
-  const showLatest = (parent) => parent.querySelectorAll('[data-scroll-end]').forEach((el) => { el.scrollLeft = el.scrollWidth; });
+  const showLatest = (parent) => parent.querySelectorAll('[data-scroll-end]').forEach((el) => {
+    el.scrollLeft = el.scrollWidth;
+    if (el.scrollWidth <= el.clientWidth) return;
+    // Too many months to fit: let Tab reach the chart so the arrow keys can scroll it.
+    el.tabIndex = 0;
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', 'Chart, scrolls sideways');
+  });
   showLatest(document);
   document.querySelectorAll('.chart').forEach((chart) => {
     const readout = chart.querySelector('[data-readout]');
