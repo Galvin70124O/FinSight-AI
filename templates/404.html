@@ -1,20 +1,25 @@
 {% extends 'base.html' %}
 {% block title %}Page not found · FinSight AI{% endblock %}
 {% block description %}This page does not exist. Go to your overview or the FinSight AI home page.{% endblock %}
-{% macro body() %}
-<section class="not-found" aria-labelledby="nfTitle">
-  <h1 class="page-title" id="nfTitle">This page does not exist</h1>
-  <p>The link may be old or mistyped. Nothing about your account has changed.</p>
-  <div class="page-actions">
-    {% if session.get('user_id') %}
-    <a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">Go to your overview</a>
-    <a class="btn btn-secondary" href="{{ url_for('main.upload') }}">Import a statement</a>
-    {% else %}
-    <a class="btn btn-primary" href="{{ url_for('main.index') }}">Go to the home page</a>
-    <a class="btn btn-secondary" href="{{ url_for('auth.login') }}">Sign in</a>
-    {% endif %}
+{% block content %}
+<div class="bk"><div class="book"><div class="spread">
+  <section class="pg cover short" aria-labelledby="nfTitle">
+    <h1 id="nfTitle">This page does not exist</h1>
+    <p>The link may be old or mistyped. Nothing about your account has changed.</p>
+  </section>
+  <div class="pg">
+    <h2>Where to go instead</h2>
+    <ul class="contents">
+      {% if session.get('user_id') %}
+      <li><a href="{{ url_for('main.dashboard') }}">Your overview</a></li>
+      <li><a href="{{ url_for('transactions.month_page') }}">Your transactions</a></li>
+      <li><a href="{{ url_for('main.upload') }}">Import a statement</a></li>
+      {% else %}
+      <li><a href="{{ url_for('main.index') }}">The home page</a></li>
+      <li><a href="{{ url_for('auth.login') }}">Sign in</a></li>
+      <li><a href="{{ url_for('auth.register') }}">Create an account</a></li>
+      {% endif %}
+    </ul>
   </div>
-</section>
-{% endmacro %}
-{% block content %}{{ body() }}{% endblock %}
-{% block public %}{{ body() }}{% endblock %}
+</div></div></div>
+{% endblock %}

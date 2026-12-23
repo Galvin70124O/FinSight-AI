@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  pull_request:
+
+# The tests only read the code: no secrets, no live database.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true  # a newer push to the same pull request replaces the run
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      # The Postgres cases skip themselves when pgserver is missing, so a broken install would go unnoticed.
+      - run: python -c "import pgserver"
+      - run: python -m pytest -q

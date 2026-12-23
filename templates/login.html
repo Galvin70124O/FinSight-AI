@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% block title %}Sign in · FinSight AI{% endblock %}
 {% block description %}Sign in to FinSight AI to see where your money goes.{% endblock %}
-{% block public %}
-<section class="auth">
-  <div class="auth-card">
-    <div class="auth-head">
-      <h1 class="page-title">Sign in</h1>
-      <p class="sub">Pick up where you left off.</p>
-    </div>
-    <form method="post" class="form">
+{% block content %}
+<div class="bk"><div class="book"><div class="spread">
+  <section class="pg cover short" aria-labelledby="pageTitle">
+    <h1 id="pageTitle">Sign in</h1>
+    <p>Pick up where you left off.<br>New here? <a class="link" href="{{ url_for('auth.register') }}">Create an account</a></p>
+  </section>
+  <div class="pg">
+    <form method="post" class="form" aria-labelledby="pageTitle">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="field">
         <span>Username</span>
@@ -18,9 +18,8 @@
         <span>Password</span>
         <input class="input" type="password" name="password" autocomplete="current-password" required>
       </label>
-      <button class="btn btn-primary btn-block btn-lg" type="submit">Sign in</button>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
     </form>
-    <p class="auth-switch">New here? <a class="link" href="{{ url_for('auth.register') }}">Create an account</a></p>
   </div>
-</section>
+</div></div></div>
 {% endblock %}

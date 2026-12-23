@@ -12,7 +12,6 @@ REQUIRED_COLUMNS = ["Date", "Amount", "Type", "Description"]
 COLUMNS = ["Date", "Category", "Amount", "Type", "Description"]  # Category is optional; blank ones are filled in on import
 logger = logging.getLogger(__name__)
 TOP_CATEGORIES = 7
-ANOMALY_LIMIT = 10  # the newest ones; the dashboard says how many more there are
 OTHER_CATEGORIES = "Everything else"  # not "Other": users often have a category of that name
 
 
@@ -41,8 +40,13 @@ def format_inr(value: Any, decimals: int | None = None) -> str:
     return f"{sign}₹{group_digits(whole)}" + (f".{fraction}" if fraction else "")
 
 
+def format_figure(value: Any, places: int = 0) -> str:
+    """A ledger figure: grouped like format_inr(), without the ₹, which the column header carries."""
+    return format_inr(value, places).replace("₹", "")
+
+
 def inr_axis(max_value: float, ticks: int = 5) -> dict[str, list]:
-    """Tick positions and ₹ labels for a Plotly axis (Plotly cannot group digits the Indian way)."""
+    """Round tick positions for a ₹ axis, with labels grouped the Indian way."""
     if max_value <= 0:
         return {}
     raw_step = max_value / ticks
@@ -72,6 +76,11 @@ def format_day(value: Any) -> str:
     except ValueError:
         day = pd.to_datetime(value)
     return f"{day.day} {day:%b %Y}"
+
+
+def format_day_month(value: Any) -> str:
+    """'2025-04-27' -> '27 Apr', for a ledger whose page already names the year."""
+    return format_day(value).rsplit(" ", 1)[0]
 
 
 def half_up(value: float) -> int:
@@ -123,7 +132,6 @@ def empty_dashboard_payload() -> dict[str, Any]:
             "savings_rate": 0.0,
             "health_score": None,
         },
-        "recent_transactions": [],
         "month_on_month": None,
         "insight": "Upload a transaction file to begin generating insights.",
         "charts": {},
@@ -131,7 +139,7 @@ def empty_dashboard_payload() -> dict[str, Any]:
             "category_distribution": [],
             "income_vs_expense": {"labels": [], "income": [], "expense": []},
         },
-        "insights": {"forecast": None, "anomalies": [], "anomaly_count": 0, "health": None, "tip": None},
+        "insights": {"forecast": None, "health": None, "tip": None},
     }
 
 
@@ -295,9 +303,9 @@ def period_totals(df: pd.DataFrame, freq: str, start=None, end=None) -> pd.DataF
 
 
 def spending_view(summary: pd.DataFrame, axis_title: str, axis_floor: float = 0) -> dict[str, Any]:
-    """One Month/Quarter/Year view of the spending chart, ready for Plotly.update.
+    """One Month/Quarter/Year view of the spending chart, for the macros in templates/_charts.html.
 
-    ``axis_floor`` stretches the ₹ axis to fit something drawn beyond the totals (the forecast band).
+    ``axis_floor`` stretches the ₹ axis to fit something drawn beyond the totals (the forecast range).
     """
     axis = inr_axis(max(summary["Total"].max() if not summary.empty else 0, axis_floor))
     return {
@@ -308,31 +316,6 @@ def spending_view(summary: pd.DataFrame, axis_title: str, axis_floor: float = 0)
         "ticktext": axis.get("ticktext", []),
         "axis_title": axis_title,
     }
-
-
-def spending_figure(month_view: dict[str, Any], forecast: dict[str, Any]) -> dict[str, Any]:
-    """Monthly spending as a line, continued by next month's forecast with its 80% range as a band.
-
-    Traces carry a ``meta`` role (actual / band-low / band / forecast) so the browser can colour
-    them from the theme. The band runs from the last real month, where it is zero-width, to the
-    forecast month, where it spans low to high.
-    """
-    data = [{
-        "type": "scatter", "mode": "lines+markers", "meta": "actual", "name": "Spending",
-        "x": month_view["x"], "y": month_view["y"], "customdata": month_view["customdata"],
-        "hovertemplate": "<b>%{x}</b><br>Spent %{customdata[0]}<br>%{customdata[1]} transactions<extra></extra>",
-    }]
-    if forecast.get("enough_data") and month_view["x"]:
-        x = [month_view["x"][-1], forecast["month"]]
-        last = month_view["y"][-1]
-        label = f"Forecast {format_inr(forecast['predicted'], 0)}<br>likely {format_inr(forecast['low'], 0)} to {format_inr(forecast['high'], 0)}"
-        data += [
-            {"type": "scatter", "mode": "lines", "meta": "band-low", "x": x, "y": [last, forecast["low"]], "hoverinfo": "skip", "showlegend": False},
-            {"type": "scatter", "mode": "lines", "meta": "band", "fill": "tonexty", "x": x, "y": [last, forecast["high"]], "hoverinfo": "skip", "showlegend": False},
-            {"type": "scatter", "mode": "lines+markers", "meta": "forecast", "name": "Forecast", "x": x, "y": [last, forecast["predicted"]],
-             "customdata": ["", label], "hovertemplate": "%{customdata}<extra></extra>"},
-        ]
-    return {"data": data, "layout": {"yaxis": {"tickvals": month_view["tickvals"], "ticktext": month_view["ticktext"]}}}
 
 
 def month_on_month(labels: list[str], income: list[float], expense: list[float]) -> dict[str, Any] | None:
@@ -357,7 +340,7 @@ def month_on_month(labels: list[str], income: list[float], expense: list[float])
     }
 
 
-def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, Any] | None = None, recent_limit: int = 10) -> dict[str, Any]:
+def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, Any] | None = None) -> dict[str, Any]:
     """Create layout-ready analytics for the dashboard.
 
     ``insights`` is the cached output of ml.pipeline.compute_insights for this user.
@@ -388,10 +371,6 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
     yearly_summary = period_totals(expense_df, "Y", first_month.asfreq("Y"), last_month.asfreq("Y"))
 
     category_totals = expense_df.groupby("Category")["Amount"].sum().sort_values(ascending=False)
-
-    recent_transactions_df = transactions_df.sort_values("Date", ascending=False).head(recent_limit).copy()
-    recent_transactions_df["Date"] = recent_transactions_df["Date"].dt.strftime("%Y-%m-%d")
-    recent_transactions = recent_transactions_df.to_dict("records")
 
     category_frame = category_totals.reset_index()
     category_frame.columns = ["Category", "Total"]
@@ -425,24 +404,8 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
     }
 
     charts = {
-        "spending": spending_figure(spending_views["month"], forecast),
         "spending_views": spending_views,
-        "cashflow": {
-            # Grouped bars, not smoothed areas: a spline bends past the real monthly totals.
-            "data": [
-                {
-                    "type": "bar",
-                    "name": name,
-                    "meta": name.lower(),
-                    "x": series["Label"].tolist(),
-                    "y": series["Total"].tolist(),
-                    "customdata": [format_inr(total, 0) for total in series["Total"]],
-                    "hovertemplate": f"{name}: %{{customdata}}<extra></extra>",
-                }
-                for name, series in (("Income", monthly_income), ("Spending", monthly_summary))
-            ],
-            "layout": {"barmode": "group", "yaxis": inr_axis(max(monthly_income["Total"].max(), monthly_summary["Total"].max()))},
-        },
+        "flow_axis": inr_axis(max(monthly_income["Total"].max(), monthly_summary["Total"].max())),
     }
 
     return {
@@ -453,7 +416,6 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
             "savings_rate": savings_rate,
             "health_score": health["score"] if health else None,
         },
-        "recent_transactions": recent_transactions,
         "month_on_month": month_on_month(monthly_summary["Label"].tolist(), monthly_income["Total"].tolist(), monthly_summary["Total"].tolist()),
         "insight": insight,
         "charts": charts,
@@ -467,8 +429,6 @@ def build_dashboard_payload(transactions_df: pd.DataFrame, insights: dict[str, A
         },
         "insights": {
             "forecast": insights.get("forecast"),
-            "anomalies": insights.get("anomalies", [])[:ANOMALY_LIMIT],
-            "anomaly_count": len(insights.get("anomalies", [])),
             "health": health,
             "tip": spending_tip(expense_df, months),
         },

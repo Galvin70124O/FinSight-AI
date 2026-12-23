@@ -52,7 +52,7 @@ def test_tables_show_readable_dates_but_sort_on_iso(client, logged_in):
     html = client.post("/demo-data", data={"csrf_token": csrf_token(client, "/dashboard")}, follow_redirects=True).get_data(as_text=True)
     table = html[html.index('id="transactionsTable"'):]
     assert re.search(r'data-date="\d{4}-\d{2}-\d{2}"', table)  # sorting key stays ISO
-    assert re.search(r'tx-date">\d{1,2} [A-Z][a-z]{2} \d{4}</td>', table)
+    assert re.search(r'<time datetime="\d{4}-\d{2}-\d{2}">\d{1,2} [A-Z][a-z]{2}</time>', table)
     assert not re.search(r">\d{4}-\d{2}-\d{2}<", table)
 
 

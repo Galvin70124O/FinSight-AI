@@ -4,22 +4,21 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#F7F8FA">
+    <meta name="theme-color" content="#FAFAFA">
     <title>{% block title %}FinSight AI{% endblock %}</title>
-    <meta name="description" content="{% block description %}See where your money goes: upload a bank statement (CSV or Excel) and get income vs spending, where it went, unusual expenses and next month's forecast, in rupees.{% endblock %}">
+    <meta name="description" content="{% block description %}Your money as a bank passbook: upload a statement (CSV or Excel) and see every entry with its balance, what repeats, what is unusual and what next month may cost, in rupees.{% endblock %}">
     {# Not deferred: it sets the saved theme before the first paint. #}
     <script src="{{ url_for('static', filename='theme.js') }}"></script>
-    {# Fonts are served from this app, so pages make no requests to other sites. #}
-    <link rel="preload" href="{{ url_for('static', filename='fonts/ibm-plex-sans-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ url_for('static', filename='fonts/newsreader-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+    {# Fonts are served from this app, so pages make no requests to other sites. latin-ext holds only the ₹ sign here. #}
+    <link rel="preload" href="{{ url_for('static', filename='fonts/anek-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ url_for('static', filename='fonts/fonts.css') }}">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   </head>
-  <body>
+  {% set signed_in = session.get('user_id') %}
+  {% set endpoint = request.endpoint or '' %}
+  <body{% if signed_in %} class="signed-in"{% endif %}>
     <a class="skip-link" href="#main">Skip to content</a>
-    {% set signed_in = session.get('user_id') %}
-    {% set username = session.get('username', '') %}
 
     {% macro flashes() %}
       {% with messages = get_flashed_messages(with_categories=true)|selectattr(0, 'in', ['success', 'danger', 'info'])|list %}
@@ -37,107 +36,80 @@
     {% endmacro %}
 
     {% macro theme_button() %}
-      <button class="icon-button" data-theme-toggle type="button" aria-label="Switch to dark theme" title="Switch theme">
-        <span class="theme-icon-dark">{{ icon('moon') }}</span>
-        <span class="theme-icon-light">{{ icon('sun') }}</span>
-      </button>
+      <button class="icon-button" data-theme-toggle type="button" aria-label="Switch to dark theme" title="Switch theme">{{ icon('theme') }}</button>
     {% endmacro %}
 
     {% if signed_in %}
     {% set dash = url_for('main.dashboard') %}
-    {% set on_dash = request.endpoint in ('main.dashboard', 'main.index') %}
-    <div class="app">
-      <aside class="sidebar" aria-label="Sidebar">
-        <a class="brand" href="{{ dash }}" aria-label="FinSight AI, go to overview">{{ logo_mark() }}<span>FinSight AI</span></a>
-        <button class="search-trigger" type="button" data-palette-open aria-haspopup="dialog">
-          {{ icon('search') }}<span>Search</span><kbd class="kbd" data-mod-key>Ctrl K</kbd>
-        </button>
-        <nav class="nav" aria-label="Primary">
-          <a class="nav-link{% if on_dash %} active{% endif %}" href="{{ dash }}#top" data-spy="top">{{ icon('home') }}<span>Overview</span></a>
-          <a class="nav-link" href="{{ dash }}#spending" data-spy="spending">{{ icon('chart') }}<span>Spending</span></a>
-          <a class="nav-link" href="{{ dash }}#health" data-spy="health">{{ icon('pulse') }}<span>Health score</span></a>
-          <a class="nav-link" href="{{ dash }}#goals" data-spy="goals">{{ icon('target') }}<span>Savings goals</span></a>
-          <a class="nav-link" href="{{ dash }}#recurring" data-spy="recurring">{{ icon('repeat') }}<span>Recurring</span></a>
-          <a class="nav-link" href="{{ dash }}#transactions" data-spy="transactions">{{ icon('list') }}<span>Transactions</span></a>
-          <a class="nav-link{% if request.endpoint == 'main.upload' %} active{% endif %}" href="{{ url_for('main.upload') }}">{{ icon('upload') }}<span>Import a statement</span></a>
-          <a class="nav-link{% if request.endpoint == 'main.categories' %} active{% endif %}" href="{{ url_for('main.categories') }}">{{ icon('tag') }}<span>Categories</span></a>
-        </nav>
-        <div class="sidebar-foot">
-          <p class="legal-links"><a href="{{ url_for('main.privacy') }}">Privacy</a> · <a href="{{ url_for('main.terms') }}">Terms</a></p>
-          {{ theme_button() }}
-          <div class="user-row">
-            <span class="avatar" aria-hidden="true">{{ username[:1]|upper }}</span>
-            <span class="user-name">{{ username }}</span>
-            <form method="post" action="{{ url_for('auth.logout') }}" id="logoutForm">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="icon-button" type="submit" aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
-            </form>
-          </div>
-        </div>
-      </aside>
-
-      <div>
-        <header class="mobile-bar">
-          <a class="brand" href="{{ dash }}" aria-label="FinSight AI, go to overview">{{ logo_mark() }}<span>FinSight AI</span></a>
-          <button class="icon-button" type="button" data-palette-open aria-haspopup="dialog" aria-label="Search">{{ icon('search') }}</button>
-          {{ theme_button() }}
-          <button class="icon-button" type="submit" form="logoutForm" aria-label="Log out">{{ icon('logout') }}</button>
-        </header>
-
-        <main class="content" id="main" tabindex="-1">
-          {{ flashes() }}
-          {% block content %}{% endblock %}
-        </main>
-      </div>
-
-      <nav class="tabbar" aria-label="Primary">
-        <a class="tab{% if on_dash %} active{% endif %}" href="{{ dash }}#top" data-spy="top">{{ icon('home') }}<span>Overview</span></a>
-        <a class="tab" href="{{ dash }}#spending" data-spy="spending">{{ icon('chart') }}<span>Spending</span></a>
-        <a class="tab" href="{{ dash }}#transactions" data-spy="transactions">{{ icon('list') }}<span>Transactions</span></a>
-        <a class="tab{% if request.endpoint == 'main.upload' %} active{% endif %}" href="{{ url_for('main.upload') }}">{{ icon('upload') }}<span>Import</span></a>
-      </nav>
-    </div>
-    {% else %}
-    <div class="site">
-      <header class="site-bar">
-        <a class="brand" href="{{ url_for('main.index') }}" aria-label="FinSight AI home">{{ logo_mark() }}<span>FinSight AI</span></a>
+    {# (label, icon, address, whether this page is it). The phone's tab bar adds Import, a button in the desktop bar. #}
+    {% set pages = [
+      ('Overview', 'book', dash, endpoint in ('main.dashboard', 'main.index')),
+      ('Transactions', 'list', url_for('transactions.month_page'), endpoint.startswith('transactions.')),
+      ('Categories', 'tag', url_for('main.categories'), endpoint == 'main.categories'),
+      ('Goals', 'target', dash ~ '#goals', endpoint.startswith('goals.')),
+    ] %}
+    {% set importing = endpoint in ('main.upload', 'main.map_columns', 'main.save_review') %}
+    {% macro page_link(cls, page, with_icon=False) -%}
+    <a class="{{ cls }}{{ ' active' if page[3] }}" href="{{ page[2] }}"{% if page[3] %} aria-current="page"{% endif %}{% if page[0] in ('Overview', 'Goals') %} data-spy="{{ page[0]|lower }}"{% endif %}>{% if with_icon %}{{ icon(page[1]) }}{% endif %}{{ page[0] }}</a>
+    {%- endmacro %}
+    <header class="bar">
+      <a class="brand" href="{{ dash }}" aria-label="FinSight AI, go to overview">{{ logo_mark() }}FinSight</a>
+      <nav class="nav" aria-label="Primary">{% for page in pages %}{{ page_link('nav-link', page) }}{% endfor %}</nav>
+      <div class="bar-tools">
+        <button class="icon-button" type="button" data-palette-open aria-haspopup="dialog" aria-label="Search and jump to" title="Search (Ctrl K)">{{ icon('search') }}</button>
         {{ theme_button() }}
-        {% if request.endpoint != 'auth.login' %}<a class="site-link" href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}
-        {% if request.endpoint != 'auth.register' %}<a class="btn btn-primary" href="{{ url_for('auth.register') }}">Create account</a>{% endif %}
-      </header>
-      <main class="site-main" id="main" tabindex="-1">
-        {{ flashes() }}
-        {% block public %}{% endblock %}
-      </main>
-      <footer class="site-footer">
-        <div class="footer-inner">
-          <span>© {{ current_year }} FinSight AI</span>
-          <nav aria-label="Footer">
-            <a href="{{ url_for('main.index') }}">Home</a>
-            <a href="{{ url_for('auth.login') }}">Sign in</a>
-            <a href="{{ url_for('auth.register') }}">Create account</a>
-            <a href="{{ url_for('main.privacy') }}">Privacy</a>
-            <a href="{{ url_for('main.terms') }}">Terms</a>
-          </nav>
-        </div>
-      </footer>
-    </div>
+        <form method="post" action="{{ url_for('auth.logout') }}" id="logoutForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-button" type="submit" aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
+        </form>
+        <a class="btn" href="{{ url_for('main.upload') }}"{% if importing %} aria-current="page"{% endif %} aria-label="Import a statement">{{ icon('upload') }}<span>Import a statement</span></a>
+      </div>
+    </header>
+    {% else %}
+    <header class="bar">
+      <a class="brand" href="{{ url_for('main.index') }}" aria-label="FinSight AI home">{{ logo_mark() }}FinSight</a>
+      <div class="bar-tools">
+        {{ theme_button() }}
+        {% if endpoint != 'auth.login' %}<a class="btn{{ ' on-desk' if endpoint != 'auth.register' }}" href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}
+        {% if endpoint != 'auth.register' %}<a class="btn" href="{{ url_for('auth.register') }}">Create account</a>{% endif %}
+      </div>
+    </header>
     {% endif %}
 
+    <main class="main" id="main" tabindex="-1">
+      {{ flashes() }}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="foot">
+      <span>© {{ current_year }} FinSight AI{% if signed_in %}. Signed in as {{ session.get('username', '') }}{% endif %}</span>
+      {% if signed_in %}
+      <a href="{{ dash }}#recurring">Recurring payments</a>
+      {% else %}
+      <a href="{{ url_for('auth.login') }}">Sign in</a>
+      <a href="{{ url_for('auth.register') }}">Create account</a>
+      {% endif %}
+      <a href="{{ url_for('main.privacy') }}">Privacy</a>
+      <a href="{{ url_for('main.terms') }}">Terms</a>
+    </footer>
+
     {% if signed_in %}
+    <nav class="tabbar" aria-label="Primary, phone">
+      {% for page in pages + [('Import', 'upload', url_for('main.upload'), importing)] %}{{ page_link('tab', page, True) }}{% endfor %}
+    </nav>
     {# Result of a category change, with Undo (static/app.js). #}
     <div class="toast" id="toast" role="status" aria-live="polite" data-undo-url="{{ url_for('main.undo_category_change') }}" hidden>
       <span data-toast-text></span>
       <button class="toast-undo" type="button" data-toast-undo>Undo</button>
     </div>
-    {# Command palette: Ctrl/Cmd+K or "/". Commands come from the JSON below plus the dashboard's sections and transactions. #}
+    {# Command palette: Ctrl/Cmd+K or "/". Commands come from the JSON below plus this page's sections and entries. #}
     <div class="palette" id="palette" hidden>
       <div class="palette-scrim" data-palette-close></div>
       <div class="palette-box" role="dialog" aria-modal="true" aria-label="Search and jump to">
         <div class="palette-search">
           {{ icon('search') }}
-          <input id="paletteInput" type="text" placeholder="Jump to a section or find a transaction" autocomplete="off" spellcheck="false"
-                 role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list">
+          <input id="paletteInput" type="text" placeholder="Go to a page, or find an entry on this one" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" aria-label="Go to a page, or find an entry on this one">
           <kbd class="kbd">Esc</kbd>
         </div>
         <ul class="palette-list" id="paletteList" role="listbox" aria-label="Results"></ul>
@@ -147,6 +119,7 @@
     <script type="application/json" id="paletteCommands">
       {{ [
         {'group': 'Go to', 'label': 'Overview', 'href': url_for('main.dashboard')},
+        {'group': 'Go to', 'label': 'Transactions', 'href': url_for('transactions.month_page')},
         {'group': 'Go to', 'label': 'Import a statement', 'href': url_for('main.upload')},
         {'group': 'Go to', 'label': 'Categories', 'href': url_for('main.categories')},
         {'group': 'Go to', 'label': 'Savings goals', 'href': url_for('main.dashboard') ~ '#goals'},

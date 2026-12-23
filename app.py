@@ -8,19 +8,18 @@ from blueprints.auth import auth_bp
 from blueprints.goals import goals_bp
 from blueprints.main import main_bp
 from blueprints.recurring import recurring_bp
+from blueprints.transactions import transactions_bp
 from config import Config
 from database import close_db, init_db
-from utils import CSVValidationError, format_day, format_inr, group_digits, plural
+from utils import CSVValidationError, format_day, format_day_month, format_figure, format_inr, group_digits, plural
 
 csrf = CSRFProtect()
 
 # Scripts, styles, fonts and the chart library are all served by the app itself, so 'self' covers them.
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
-    # Plotly adds empty <style> blocks and fills them from script. This is the hash of an empty block, so it
-    # lets those in and no inline CSS text at all.
-    "style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='",
-    "style-src-attr 'unsafe-inline'",  # the widths of the overview's category bars and health meter
+    "style-src 'self'",
+    "style-src-attr 'unsafe-inline'",  # the sizes of chart bars, which come from the figures
     "img-src 'self' data:",  # the select arrow in style.css is an SVG data URL
     "object-src 'none'",
     "base-uri 'self'",
@@ -51,6 +50,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.jinja_env.filters["inr"] = format_inr
     app.jinja_env.filters["plural"] = plural
     app.jinja_env.filters["day"] = format_day
+    app.jinja_env.filters["fig"] = format_figure
+    app.jinja_env.filters["daymonth"] = format_day_month
     app.jinja_env.filters["digits"] = lambda count: group_digits(str(count))
     # The footer's copyright year comes from the clock, never a hard-coded number.
     app.context_processor(lambda: {"current_year": date.today().year})
@@ -59,6 +60,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(goals_bp)
     app.register_blueprint(recurring_bp)
+    app.register_blueprint(transactions_bp)
     app.teardown_appcontext(close_db)
 
     @app.after_request

@@ -1,17 +1,13 @@
-"""Capture real screenshots of FinSight with the bundled sample data.
+"""Take real screenshots of every page of FinSight, at desktop and phone width, in light and dark.
 
     python scripts/screenshots.py
 
-Starts the app on a throwaway database, signs up a sample user, loads the
-sample transactions, then saves:
+Starts the app on a throwaway SQLite database with three made-up users, then saves
+docs/screenshots/<page>-<width>-<theme>.png:
 
-- static/img/<part>-<theme>.jpg   crops of the dashboard used on the landing page
-- docs/screenshots/<page>-<width>-<theme>.png   full pages for the README, including the
-  import review step for REVIEW_CSV (a made-up statement with no Category column), the column
-  screen for COLUMNS_CSV (a made-up bank layout FinSight doesn't know), the error page, and the
-  Categories page after saving the review
-- docs/screenshots/<goals|recurring>[-empty]-<width>-<theme>.png   the two sections, filled (the sample
-  user has two goals and one dismissed payment) and empty (a second user with one month of REVIEW_CSV)
+- "sample" has the bundled sample data, two goals and one dismissed payment
+- "statement" has imported REVIEW_CSV, so two people's transfers still need a category
+- "newcomer" has nothing yet
 
 Needs the dev requirements (Playwright) and Google Chrome, or Playwright's Chromium.
 Nothing from the run is kept: the database lives in a temporary folder.
@@ -19,6 +15,7 @@ Nothing from the run is kept: the database lives in a temporary folder.
 from __future__ import annotations
 
 import os
+import secrets
 import sys
 import tempfile
 import threading
@@ -28,28 +25,13 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+SHOTS = ROOT / "docs" / "screenshots"
 PORT = 5077
 BASE = f"http://127.0.0.1:{PORT}"
-USER = {"username": "sample", "email": "sample@example.com", "password": "sample-password-2025"}
-EMPTY_USER = {"username": "newcomer", "email": "newcomer@example.com", "password": "newcomer-password-2025"}
+PASSWORD = secrets.token_urlsafe(16)  # new on every run, for accounts that only exist during it
 # Goals for the sample user: name, target, months from now.
 GOALS = [("Emergency fund", "1,50,000", 8), ("Goa trip", "60,000", 4)]
-SECTIONS = ("goals", "recurring")
-
-# Landing-page crops: name -> (first, last) element of one dashboard component. Each crop runs from
-# the top of the first to the bottom of the last, with a thin margin of page. "overview" (the hero) is
-# the whole first screen instead.
-CROPS = {
-    "categories": ("#categories", "#categories .bars"),
-    "spending": ("#spending .section-head", "#spending .chart"),
-    "health": ("#health .section-head", "#health .health"),
-}
-CROP_MARGIN = 12
-# At 940px the app shows one 660px column beside the sidebar, about the width the landing page
-# displays a crop at (~750px), so the smallest chart text (12px) still shows at 13px or more.
-CROP_VIEWPORT = 940
 ERROR_PATH = "/screenshot-error"  # added to the app by this script only, to show the error page
-PAGES = {"landing": "/", "upload": "/upload", "dashboard": "/dashboard", "error-500": ERROR_PATH}
 # A made-up statement from a bank with no preset: account details above the header, column names FinSight
 # doesn't know, so the column screen asks which is which.
 COLUMNS_CSV = """Statement of account
@@ -89,54 +71,69 @@ WIDTHS = {1440: 900, 390: 844}
 THEMES = ("light", "dark")
 
 
-def save_crop(page, path, first: str, last: str) -> None:
-    top, bottom = page.locator(first).first.bounding_box(), page.locator(last).first.bounding_box()
-    left = min(top["x"], bottom["x"]) - CROP_MARGIN
-    right = max(top["x"] + top["width"], bottom["x"] + bottom["width"]) + CROP_MARGIN
-    clip = {"x": max(left, 0), "y": top["y"] - CROP_MARGIN, "width": right - max(left, 0), "height": bottom["y"] + bottom["height"] - top["y"] + 2 * CROP_MARGIN}
-    page.screenshot(path=path, type="jpeg", quality=82, clip=clip, full_page=True)
+def odd_month(page) -> None:
+    """The month with the unusual payment, so the picture shows both kinds of mark."""
+    page.goto(f"{BASE}/dashboard")
+    page.locator(".need a").first.click()
+    page.goto(page.url.split("#")[0])
 
 
-def settle(page) -> None:
-    """Wait for fonts and, on the dashboard, for both charts to finish drawing."""
-    page.wait_for_load_state("networkidle")
-    page.evaluate("document.fonts.ready")
-    # Scroll through once so lazy-loaded pictures are fetched before a full-page capture.
-    page.evaluate("async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } window.scrollTo(0, 0); }")
-    if page.locator(".chart").count():
-        page.wait_for_selector(".chart.is-ready >> nth=1", timeout=20000)
-    page.wait_for_timeout(300)
+def month_summary(page) -> None:
+    odd_month(page)
+    page.click("[data-month-more]")
 
 
-def sign_up(context, user=USER, statement: Path | None = None) -> None:
-    """Sign up, then load the sample data, or import and save `statement` instead."""
-    page = context.new_page()
+def upload(text: str, name: str):
+    """Choose a file and stop at the screen that follows; nothing is saved until its button is pressed."""
+    def step(page) -> None:
+        page.goto(f"{BASE}/upload")
+        page.set_input_files("input[type=file]", {"name": name, "mimeType": "text/csv", "buffer": text.encode()})
+        page.click("form.form button[type=submit]")
+    return step
+
+
+# Picture name: whose account (None: signed out), and the address or the steps that open it.
+PAGES = {
+    "landing": (None, "/"),
+    "login": (None, "/login"),
+    "register": (None, "/register"),
+    "privacy": (None, "/privacy"),
+    "terms": (None, "/terms"),
+    "dashboard": ("sample", "/dashboard"),
+    "transactions": ("sample", odd_month),
+    "transactions-summary": ("sample", month_summary),  # phone only: on a desktop it is always open
+    "goal": ("sample", "/goals/new"),
+    "upload": ("sample", "/upload"),
+    "import-columns": ("sample", upload(COLUMNS_CSV, "account-statement-october.csv")),
+    "import-review": ("sample", upload(REVIEW_CSV, "statement-october.csv")),
+    "error-404": ("sample", "/no-such-page"),
+    "error-500": ("sample", ERROR_PATH),
+    "categories": ("statement", "/categories"),
+    "dashboard-empty": ("newcomer", "/dashboard"),
+}
+
+
+def sign_up(browser, name: str):
+    """A new user, signed in; returns its page."""
+    page = browser.new_context().new_page()
     page.goto(f"{BASE}/register")
-    for field in ("username", "email", "password"):
-        page.fill(f"input[name={field}]", user[field])
-    page.fill("input[name=confirm_password]", user["password"])
-    page.click("button[type=submit]")
+    for field, value in (("username", name), ("email", f"{name}@example.com"), ("password", PASSWORD), ("confirm_password", PASSWORD)):
+        page.fill(f"input[name={field}]", value)
+    page.click("form.form button[type=submit]")
     page.wait_for_load_state("networkidle")
     if "/login" in page.url:
-        page.fill("input[name=username]", user["username"])
-        page.fill("input[name=password]", user["password"])
-        page.click("button[type=submit]")
-        page.wait_for_load_state("networkidle")
-    if statement is None:
-        page.click("#demoForm button")
-    else:
-        page.goto(f"{BASE}/upload")
-        page.set_input_files("input[type=file]", str(statement))
+        page.fill("input[name=username]", name)
+        page.fill("input[name=password]", PASSWORD)
         page.click("form.form button[type=submit]")
         page.wait_for_load_state("networkidle")
-        page.click("form.review-form button[type=submit]")
-    settle(page)
-    page.close()
+    return page
 
 
-def add_goals_and_dismiss(context) -> None:
-    """Give the sample user two goals and dismiss its smallest recurring payment, so the fold shows."""
-    page = context.new_page()
+def fill_sample(page) -> None:
+    """The sample data, two goals, and the last recurring payment dismissed so the fold shows."""
+    page.goto(f"{BASE}/dashboard")
+    page.click("#demoForm button")
+    page.wait_for_load_state("networkidle")
     today = date.today()
     for name, target, months in GOALS:
         index = today.year * 12 + today.month - 1 + months
@@ -146,28 +143,61 @@ def add_goals_and_dismiss(context) -> None:
         page.fill("#goal-target_date", date(index // 12, index % 12 + 1, 1).isoformat())
         page.click("form.form button[type=submit]")
         page.wait_for_load_state("networkidle")
-    page.locator("#recurring tbody tr").last.locator("button").click()
+    mark = page.locator("#recurring .pen").last
+    mark.locator("summary").click()
+    mark.locator("button").click()
     page.wait_for_load_state("networkidle")
-    page.goto(f"{BASE}/dashboard")  # shows, and so clears, the messages from the steps above
-    page.close()
 
 
-def themed_context(browser, theme: str, width: int, height: int, scale: float, storage=None):
-    # bypass_csp: the screenshots add a <style> tag (fixed bars made static), which the app's CSP refuses.
-    context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale, storage_state=storage,
-                                  bypass_csp=True)
-    context.add_init_script(f"try {{ localStorage.setItem('finsight-theme', '{theme}'); }} catch (e) {{}}")
-    return context
+def save_statement(page) -> None:
+    upload(REVIEW_CSV, "statement-october.csv")(page)
+    page.click("form.review-form button[type=submit]")
+    page.wait_for_load_state("networkidle")
+
+
+def storages(browser) -> dict:
+    """Sign the users up and fill their accounts; returns each one's cookies, and None for signed out."""
+    states = {None: None}
+    for name, fill in (("sample", fill_sample), ("statement", save_statement), ("newcomer", lambda page: None)):
+        page = sign_up(browser, name)
+        fill(page)
+        page.goto(f"{BASE}/dashboard")  # shows, and so clears, the messages from the steps above
+        states[name] = page.context.storage_state()
+        page.context.close()
+    return states
+
+
+def take(browser, states: dict, width: int, theme: str) -> int:
+    taken = 0
+    for user, storage in states.items():
+        # Reduced motion: the pen ring is drawn at once. bypass_csp: the <style> below, which the app's CSP refuses.
+        context = browser.new_context(viewport={"width": width, "height": WIDTHS[width]}, storage_state=storage, reduced_motion="reduce",
+                                      bypass_csp=True, has_touch=width < 700, is_mobile=width < 700)
+        context.add_init_script(f"try {{ localStorage.setItem('finsight-theme', '{theme}'); }} catch (e) {{}}")
+        page = context.new_page()
+        for name, (owner, target) in PAGES.items():
+            if owner != user or (name == "transactions-summary" and width > 700):
+                continue
+            if callable(target):
+                target(page)
+                page.wait_for_load_state("networkidle")
+            else:
+                page.goto(BASE + target)
+            page.evaluate("document.fonts.ready")
+            # A full-page picture would paint bars fixed to the screen mid-page; put them in the flow instead.
+            if page.evaluate("document.documentElement.scrollHeight > innerHeight"):
+                page.add_style_tag(content=".tabbar, .review-actions { position: static !important; } body.signed-in { padding-bottom: 0 !important; }")
+            page.screenshot(path=SHOTS / f"{name}-{width}-{theme}.png", full_page=True)
+            taken += 1
+        context.close()
+    return taken
 
 
 def main() -> None:
-    img_dir, shots_dir = ROOT / "static" / "img", ROOT / "docs" / "screenshots"
-    img_dir.mkdir(parents=True, exist_ok=True)
-    shots_dir.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.TemporaryDirectory(prefix="finsight-shots-") as tmp:
-        # The app builds itself on import, so point it at the throwaway database first.
-        os.environ["DATABASE_PATH"] = str(Path(tmp) / "shots.db")
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="finsight-shots-", ignore_cleanup_errors=True) as tmp:
+        # The app builds itself on import, so point it at the throwaway database first, never at a real one.
+        os.environ["DATABASE_PATH"], os.environ["DATABASE_URL"] = str(Path(tmp) / "shots.db"), ""
         sys.path.insert(0, str(ROOT))
         from werkzeug.serving import make_server
         from app import app
@@ -176,7 +206,7 @@ def main() -> None:
             raise RuntimeError("an unexpected error, for the error page screenshot")
 
         app.add_url_rule(ERROR_PATH, "screenshot_error", fail)
-        server = make_server("127.0.0.1", PORT, app)
+        server = make_server("127.0.0.1", PORT, app, threaded=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:
@@ -184,110 +214,12 @@ def main() -> None:
                     browser = p.chromium.launch(channel="chrome")
                 except Exception:  # no Google Chrome installed: Playwright's own Chromium (`playwright install chromium`)
                     browser = p.chromium.launch()
-                review_csv = Path(tmp) / "statement-october.csv"
-                review_csv.write_text(REVIEW_CSV, encoding="utf-8")
-                columns_csv = Path(tmp) / "account-statement-october.csv"
-                columns_csv.write_text(COLUMNS_CSV, encoding="utf-8")
-                signup = browser.new_context()
-                sign_up(signup)
-                add_goals_and_dismiss(signup)
-                storage = signup.storage_state()
-                signup.close()
-                # One month of a made-up statement: no goals yet and too little history for a recurring payment.
-                signup = browser.new_context()
-                sign_up(signup, EMPTY_USER, review_csv)
-                empty_storage = signup.storage_state()
-                signup.close()
-
-                for theme in THEMES:
-                    # The hero: the whole first screen of the app at desktop width, 1.5x for sharp text.
-                    context = themed_context(browser, theme, 1440, 900, 1.5, storage)
-                    page = context.new_page()
-                    page.goto(f"{BASE}/dashboard")
-                    settle(page)
-                    page.screenshot(path=img_dir / f"overview-{theme}.jpg", type="jpeg", quality=82)
-                    context.close()
-                    # Tight crops of single components, at 2x (JPEG keeps them small).
-                    for suffix, width in (("", CROP_VIEWPORT), ("-phone", 390)):
-                        context = themed_context(browser, theme, width, 900, 2, storage)
-                        page = context.new_page()
-                        page.goto(f"{BASE}/dashboard")
-                        settle(page)
-                        if suffix == "-phone":
-                            page.screenshot(path=img_dir / f"overview-phone-{theme}.jpg", type="jpeg", quality=80)
-                        for name, (first, last) in CROPS.items():
-                            save_crop(page, img_dir / f"{name}{suffix}-{theme}.jpg", first, last)
-                        context.close()
-
-                for theme in THEMES:
-                    for width, height in WIDTHS.items():
-                        # The goals and recurring sections on their own, filled and empty.
-                        for suffix, state in (("", storage), ("-empty", empty_storage)):
-                            context = themed_context(browser, theme, width, height, 1, state)
-                            page = context.new_page()
-                            page.goto(f"{BASE}/dashboard")
-                            settle(page)
-                            page.add_style_tag(content=".tabbar, .mobile-bar { position: static; }")
-                            for section in SECTIONS:
-                                page.locator(f"#{section}").screenshot(path=shots_dir / f"{section}{suffix}-{width}-{theme}.png")
-                            context.close()
-                        # The review step only exists after an upload; nothing is saved until Save.
-                        context = themed_context(browser, theme, width, height, 1, storage)
-                        page = context.new_page()
-                        page.goto(f"{BASE}/upload")
-                        page.set_input_files("input[type=file]", str(review_csv))
-                        page.click("form.form button[type=submit]")
-                        settle(page)
-                        page.add_style_tag(content=".tabbar { position: static; } .review-actions { position: static; }")
-                        page.screenshot(path=shots_dir / f"import-review-{width}-{theme}.png", full_page=True)
-                        context.close()
-                        # The column screen, also only after an upload; nothing is saved from it either.
-                        context = themed_context(browser, theme, width, height, 1, storage)
-                        page = context.new_page()
-                        page.goto(f"{BASE}/upload")
-                        page.set_input_files("input[type=file]", str(columns_csv))
-                        page.click("form.form button[type=submit]")
-                        settle(page)
-                        page.add_style_tag(content=".tabbar { position: static; } .review-actions { position: static; }")
-                        page.screenshot(path=shots_dir / f"import-columns-{width}-{theme}.png", full_page=True)
-                        context.close()
-                        for name, path in PAGES.items():
-                            context = themed_context(browser, theme, width, height, 1, None if name == "landing" else storage)
-                            page = context.new_page()
-                            page.goto(BASE + path)
-                            settle(page)
-                            # A full-page capture would paint the fixed tab bar mid-page; show it at the bottom instead.
-                            # Not on a page shorter than the screen (the error page): there it already is at the bottom.
-                            if page.evaluate("document.documentElement.scrollHeight > innerHeight"):
-                                page.add_style_tag(content=".tabbar { position: static; }")
-                            page.screenshot(path=shots_dir / f"{name}-{width}-{theme}.png", full_page=True)
-                            context.close()
-
-                # The Categories page needs saved data: save the made-up statement once, after every other
-                # capture, so the overview and landing pictures stay on the sample data. The two people left
-                # Uncategorized are listed first and open.
-                context = browser.new_context(storage_state=storage)
-                page = context.new_page()
-                page.goto(f"{BASE}/upload")
-                page.set_input_files("input[type=file]", str(review_csv))
-                page.click("form.form button[type=submit]")
-                page.wait_for_load_state("networkidle")
-                page.click("form.review-form button[type=submit]")
-                page.wait_for_load_state("networkidle")
-                context.close()
-                for theme in THEMES:
-                    for width, height in WIDTHS.items():
-                        context = themed_context(browser, theme, width, height, 1, storage)
-                        page = context.new_page()
-                        page.goto(f"{BASE}/categories")
-                        settle(page)
-                        page.add_style_tag(content=".tabbar { position: static; }")
-                        page.screenshot(path=shots_dir / f"categories-{width}-{theme}.png", full_page=True)
-                        context.close()
+                states = storages(browser)
+                taken = sum(take(browser, states, width, theme) for width in WIDTHS for theme in THEMES)
                 browser.close()
         finally:
             server.shutdown()
-    print(f"Saved {(len(CROPS) + 1) * len(THEMES) * 2} crops to {img_dir} and {(len(PAGES) + 3 + 2 * len(SECTIONS)) * len(WIDTHS) * len(THEMES)} pages to {shots_dir}")
+    print(f"Saved {taken} pictures to {SHOTS}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,92 @@
+{# The passbook's ledger: one table everywhere entries are listed. blueprints/transactions.py builds the entries.
+   The table is laid out as a grid, which drops a table's meaning in some browsers, so every part names its role. #}
+{% from '_macros.html' import icon, row_category_form %}
+
+{# Use with a call block that holds the rows. #}
+{% macro ledger(label, balance=True, head=True, id=None) -%}
+<table class="lg{{ '' if balance else ' no-bal' }}" role="table" aria-label="{{ label }}"{% if id %} id="{{ id }}"{% endif %}>
+  <thead role="rowgroup"{% if not head %} class="sr-only"{% endif %}><tr role="row">
+    <th role="columnheader" scope="col" class="dt">Date</th><th role="columnheader" scope="col" class="dx">Details</th>
+    <th role="columnheader" scope="col" class="n out">Money out ₹</th><th role="columnheader" scope="col" class="n inn">Money in ₹</th>
+    {% if balance %}<th role="columnheader" scope="col" class="n bal">Balance ₹</th>{% endif %}
+  </tr></thead>
+  <tbody role="rowgroup">{{ caller() }}</tbody>
+</table>
+{%- endmacro %}
+
+{# "Brought forward", "Carried forward": a line without a date. The caller passes figures already formatted. #}
+{% macro line(text, out='', inn='', bal=None, last=False) -%}
+<tr role="row" class="sum{{ ' last' if last }}">
+  <td role="cell" class="dt"></td><td role="cell" class="dx">{{ text }}</td><td role="cell" class="n out">{{ out }}</td><td role="cell" class="n inn">{{ inn }}</td>
+  {%- if bal is not none %}<td role="cell" class="n bal">{{ bal }}</td>{% endif %}
+</tr>
+{%- endmacro %}
+
+{# Dismiss or restore one repeating payment; blueprints/recurring.py reads the key. `back` is hidden fields. #}
+{% macro series_form(action, key, payee, text, back='') -%}
+<form method="post" action="{{ url_for(action) }}" class="inline-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="payee" value="{{ key[0] }}">
+  <input type="hidden" name="period_days" value="{{ key[1] }}">
+  <input type="hidden" name="amount_paise" value="{{ key[2] }}">
+  {{ back }}<button class="text-btn" type="submit">{{ text }}<span class="sr-only"> {{ payee }}</span></button>
+</form>
+{%- endmacro %}
+
+{# Why an entry is marked: a red ring for an unusual amount, a loop for one that repeats. Always in words too. #}
+{% macro marks(e, open, dismiss, back) -%}
+{% if e.odd %}
+<details class="mk odd"{{ ' open' if open }}><summary>{{ e.odd.times }}</summary><p class="note">You usually spend about {{ e.odd.typical|inr(0) }} at a time on {{ e.category }}.</p></details>
+{% endif %}
+{% if e.repeats %}{% set s = e.repeats.series %}
+<details class="mk"{{ ' open' if open }}><summary>{{ icon('repeat') }}{{ s.frequency }}</summary><div class="note">
+  <p>{{ s.payments }} payments, last on {{ s.last_paid|day }}. Next expected {{ s.next_expected|day }}. About {{ s.yearly_cost|inr(0) }} a year.</p>
+  {% if dismiss %}{{ series_form('recurring.dismiss', e.repeats.key, s.payee, 'Dismiss this mark', back) }}{% endif %}
+</div></details>
+{% endif %}
+{%- endmacro %}
+
+{# One entry. `places`: 2 when any figure on the page has paise, so the column lines up. The caller may add hidden
+   fields that bring a change back to the same page. categories=None: nothing on the entry can be changed. #}
+{% macro entry(e, places=0, balance=True, categories=None, own=[], open=False) -%}
+{% set back = caller() if caller else '' %}
+<tr role="row" class="e" id="t{{ e.id }}" data-category="{{ e.category }}" data-date="{{ e.date }}">
+  <td role="cell" class="dt"><time datetime="{{ e.date }}">{{ e.date|daymonth }}</time></td>
+  <td role="cell" class="dx"><span class="nm">{{ e.description }}</span>
+    {%- if categories is none %}<span class="cat">{{ e.category }}</span>{% else %}{% call row_category_form(e.id, e.category, e.description, categories, own) %}{{ back }}{% endcall %}{% endif %}
+    {{ marks(e, open, categories is not none, back) }}
+  </td>
+  <td role="cell" class="n out">{% if e.type == 'Expense' %}{% if e.odd %}<span class="ring">{{ e.amount|fig(places) }}</span>{% else %}{{ e.amount|fig(places) }}{% endif %}{% endif %}</td>
+  <td role="cell" class="n inn">{% if e.type == 'Income' %}{{ e.amount|fig(places) }}{% endif %}</td>
+  {%- if balance %}<td role="cell" class="n bal">{{ e.balance|fig(places) }}</td>{% endif %}
+</tr>
+{%- endmacro %}
+
+{# The month tabs on the page edge, newest first. Past a year of months they group by year, with only the open
+   year's months listed. Plain links: Tab and Enter work and nothing needs script.
+   months: oldest first, {month: '2026-11', name: 'Nov', year: '2026', url}. now: the overview's address. #}
+{% macro month_tabs(months, current=None, now=None) -%}
+<nav class="tabs" aria-label="Pages by month" data-tabs>
+  <ol>
+    {% if now %}<li><a href="{{ now }}"{% if not current %} aria-current="page"{% endif %}>Now</a></li>{% endif %}
+    {% if months|length <= 12 %}
+      {% for m in months|reverse %}
+      <li><a href="{{ m.url }}"{% if m.month == current %} aria-current="page"{% endif %}>{{ m.name }} <small>{{ m.year }}</small></a></li>
+      {% endfor %}
+    {% else %}
+      {% set open_year = (current or months[-1].month)[:4] %}
+      {% for year, in_year in months|groupby('year')|reverse %}
+      <li><a class="year" href="{{ in_year[-1].url }}">{{ year }}<span class="sr-only">, {{ in_year|length|plural('month') }}</span></a>
+        {% if year == open_year %}
+        <ol class="by-year">
+          {% for m in in_year|reverse %}
+          <li><a href="{{ m.url }}"{% if m.month == current %} aria-current="page"{% endif %}>{{ m.name }}<span class="sr-only"> {{ year }}</span></a></li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+      </li>
+      {% endfor %}
+    {% endif %}
+  </ol>
+</nav>
+{%- endmacro %}

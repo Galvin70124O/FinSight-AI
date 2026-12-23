@@ -129,6 +129,70 @@ def get_user_transactions(db, user_id: int):
     ).fetchall()
 
 
+# What a ledger page may list and in which order. The keys come from its address; the SQL never does.
+LEDGER_SHOW = {"all": "", "out": "WHERE type = 'Expense'", "in": "WHERE type = 'Income'"}
+LEDGER_SORT = {"old": "date, id", "new": "date DESC, id DESC", "large": "amount DESC, date, id", "small": "amount, date, id"}
+
+
+def month_totals(db, user_id: int) -> list[dict[str, Any]]:
+    """Every month that has entries, oldest first: how many, money in and out, and the balance it opened and
+    closed with. The balance counts from the user's first entry; no opening balance is stored."""
+    rows = db.execute(
+        """
+        SELECT SUBSTR(date, 1, 7) AS month, COUNT(*) AS entries, SUM(CASE WHEN type = 'Income' THEN 1 ELSE 0 END) AS entries_in,
+               SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) AS money_in, SUM(CASE WHEN type = 'Income' THEN 0 ELSE amount END) AS money_out
+        FROM transactions WHERE user_id = ? GROUP BY SUBSTR(date, 1, 7) ORDER BY month
+        """,
+        (user_id,),
+    ).fetchall()
+    months, balance = [], 0.0
+    for row in rows:
+        brought, balance = balance, balance + float(row["money_in"]) - float(row["money_out"])
+        months.append({"month": row["month"], "entries": int(row["entries"]), "entries_in": int(row["entries_in"]),
+                       "money_in": float(row["money_in"]), "money_out": float(row["money_out"]), "brought": brought, "carried": balance})
+    return months
+
+
+def _month_range(month: str) -> tuple[str, str]:
+    return f"{month}-01", f"{month}-31"  # stored dates are ISO text, so they compare as text
+
+
+def ledger_rows(db, user_id: int, month: str, show: str, sort: str, limit: int, offset: int, ids: list[int] | None = None) -> list:
+    """One page of a month's entries. "moved" is what the month had added to the balance once that entry was in,
+    added up over the whole month by date before anything is filtered, sorted or cut into pages."""
+    where = f"WHERE id IN ({', '.join('?' * len(ids))})" if ids is not None else LEDGER_SHOW[show]
+    return db.execute(
+        f"""
+        SELECT id, date, description, category, amount, type, moved FROM (
+            SELECT id, date, description, category, amount, type,
+                   SUM(CASE WHEN type = 'Income' THEN amount ELSE -amount END) OVER (ORDER BY date, id) AS moved
+            FROM transactions WHERE user_id = ? AND date >= ? AND date <= ?
+        ) AS month_rows {where} ORDER BY {LEDGER_SORT[sort]} LIMIT ? OFFSET ?
+        """,
+        (user_id, *_month_range(month), *(ids or ()), limit, offset),
+    ).fetchall()
+
+
+def month_ids(db, user_id: int, month: str, sort: str) -> list[int]:
+    """The ids of a month's entries in the order asked for, to page through the marked ones."""
+    rows = db.execute(f"SELECT id FROM transactions WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY {LEDGER_SORT[sort]}",
+                      (user_id, *_month_range(month))).fetchall()
+    return [row["id"] for row in rows]
+
+
+def entry_place(db, user_id: int, transaction_id: int) -> tuple[str, int] | None:
+    """(month, how many of its entries come before this one by date); None unless it is this user's."""
+    row = db.execute("SELECT date FROM transactions WHERE id = ? AND user_id = ?", (transaction_id, user_id)).fetchone()
+    if row is None:
+        return None
+    month = row["date"][:7]
+    before = db.execute(
+        "SELECT COUNT(*) AS n FROM transactions WHERE user_id = ? AND date >= ? AND (date < ? OR (date = ? AND id < ?))",
+        (user_id, _month_range(month)[0], row["date"], row["date"], transaction_id),
+    ).fetchone()
+    return month, int(before["n"])
+
+
 def get_cached_insights(db, user_id: int) -> dict | None:
     """Return the insights stored for a user, or None if they were never computed."""
     row = db.execute("SELECT payload FROM user_insights WHERE user_id = ?", (user_id,)).fetchone()

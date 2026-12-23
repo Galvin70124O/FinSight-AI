@@ -1,7 +1,7 @@
 """Recurring payments: the same payee, about the same amount, at a steady gap, three times or more."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 
 import numpy as np
@@ -32,6 +32,17 @@ class Recurring:
     last_paid: date
     next_expected: date
     yearly_cost: float
+    ids: tuple[int, ...] = ()  # the payments' transaction ids, when the rows carry them ("Id"), to mark each entry
+
+
+def to_json(series: Recurring) -> dict:
+    """A series as it is kept with a user's insights."""
+    return {**asdict(series), "ids": list(series.ids), "last_paid": series.last_paid.isoformat(), "next_expected": series.next_expected.isoformat()}
+
+
+def from_json(kept: dict) -> Recurring:
+    return Recurring(**{**kept, "ids": tuple(kept["ids"]), "last_paid": date.fromisoformat(kept["last_paid"]),
+                        "next_expected": date.fromisoformat(kept["next_expected"])})
 
 
 def find_recurring(transactions: pd.DataFrame) -> list[Recurring]:
@@ -53,6 +64,7 @@ def find_recurring(transactions: pd.DataFrame) -> list[Recurring]:
     payees = stored.where(~missing, expenses["Description"][missing].map(merchant_key))
     days = when[spent].astype(int)  # days since 1970, for plain integer arithmetic
     amounts = expenses["Amount"].to_numpy(dtype=float)
+    ids = expenses["Id"].tolist() if "Id" in expenses else None
     found = []
     for payee, rows in pd.Series(payees.to_numpy()).groupby(payees.to_numpy()).indices.items():
         if not payee:
@@ -77,7 +89,7 @@ def find_recurring(transactions: pd.DataFrame) -> list[Recurring]:
             amount = round(float(np.median(amounts[run])), 2)
             last_paid = pd.Timestamp(np.datetime64(int(last_day), "D"))
             found.append(Recurring(payee, amount, period, name, len(run), last_paid.date(), (last_paid + step).date(),
-                                   round(amount * per_year, 2)))
+                                   round(amount * per_year, 2), tuple(ids[i] for i in run) if ids else ()))
     return sorted(found, key=lambda r: (-r.yearly_cost, r.payee))
 
 

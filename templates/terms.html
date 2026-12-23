@@ -1,11 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}Terms · FinSight AI{% endblock %}
 {% block description %}The plain-language terms for using FinSight AI.{% endblock %}
-{% macro body() %}
-<article class="legal" aria-labelledby="termsTitle">
-  <h1 class="page-title" id="termsTitle">Terms</h1>
+{% block content %}
+<div class="bk"><div class="book"><div class="spread">
+<header class="pg stay">
+  <h1 class="pg-title" id="termsTitle">Terms</h1>
   <p class="sub">Last updated 4 November 2026</p>
-
+</header>
+<article class="pg legal" aria-labelledby="termsTitle">
   <p>By creating an account you agree to these terms. They are short on purpose.</p>
 
   <h2>What FinSight is</h2>
@@ -26,6 +28,5 @@
   <h2>Changes</h2>
   <p>If these terms change, the date at the top changes too. Keeping your account after that means you accept the new version; you can delete it instead.</p>
 </article>
-{% endmacro %}
-{% block content %}{{ body() }}{% endblock %}
-{% block public %}{{ body() }}{% endblock %}
+</div></div></div>
+{% endblock %}
